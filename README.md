@@ -1,4 +1,4 @@
-# glasses3 <img src="man/figures/logo.png" align="right" height="139" alt="glasses3 logo" />
+# glasses3 <img src="man/figures/logo.png" align="right" height="139" alt="glasses3 logo, three fly agarics in front of spruce sprigs" />
 
 [![R-CMD-check](https://github.com/mcanzi/glasses3/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/mcanzi/glasses3/actions/workflows/R-CMD-check.yaml)
 
