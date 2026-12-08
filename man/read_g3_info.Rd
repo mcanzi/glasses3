@@ -11,18 +11,20 @@ read_g3_info(path)
 }
 \value{
 A list of class \code{g3_info} with these elements:
-\itemize{
-\item \code{name} and \code{uuid} of the recording
-\item \code{created}, the start time (POSIXct, UTC), and \code{timezone}
-\item \code{duration} in seconds
-\item \code{gaze_samples} and \code{gaze_valid_samples}, as counted by the glasses
-\item \code{participant}, as entered when recording
-\item \code{firmware} version
-\item \code{recording_unit} and \code{head_unit} serial numbers
-\item \code{files}, the names of the data files
-\item \code{scene_camera}, the camera calibration
-\item \code{meta}, all files in the \code{meta} folder as character strings, or as
-raw vectors for files that are not UTF-8 text
+\describe{
+\item{name, uuid}{Name and identifier of the recording.}
+\item{created}{Start time (POSIXct, UTC).}
+\item{timezone}{Time zone of the glasses.}
+\item{duration}{Duration in seconds.}
+\item{gaze_samples, gaze_valid_samples}{Number of gaze samples and of
+valid ones, as counted by the glasses.}
+\item{participant}{Participant, as entered when recording.}
+\item{firmware}{Firmware version.}
+\item{recording_unit, head_unit}{Serial numbers.}
+\item{files}{Names of the data files and of the scene video.}
+\item{scene_camera}{Calibration of the scene camera.}
+\item{meta}{All files in the \code{meta} folder as character strings, or as
+raw vectors for files that are not UTF-8 text.}
 }
 }
 \description{

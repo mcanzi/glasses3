@@ -36,17 +36,10 @@ read_g3 <- function(path, data = c("gaze", "imu", "events")) {
          "readers for several recordings.", call. = FALSE)
   }
   info <- read_g3_info(path)
-  id <- path |> normalizePath() |> basename()
-  stream <- function(name, default, parser) {
-    if (!name %in% data) return(NULL)
-    path |> resolve_file(name, default) |> read_stream(parser, id)
-  }
-  out <- list(
-    info = info,
-    gaze = stream("gaze", "gazedata.gz", parse_gaze),
-    imu = stream("imu", "imudata.gz", parse_imu),
-    events = stream("events", "eventdata.gz", parse_events)
-  )
+  out <- names(streams) |>
+    purrr::set_names() |>
+    purrr::map(\(s) if (s %in% data) read_many(path, s))
+  out <- c(list(info = info), out)
   class(out) <- "g3_recording"
   out
 }
@@ -60,9 +53,9 @@ read_g3 <- function(path, data = c("gaze", "imu", "events")) {
 #' replace them with empty rows. A file whose compressed data are damaged
 #' cannot be read and gives an error.
 #'
-#' @param path Path to a recording folder or directly to a `gazedata.gz`
-#'   file. Several paths, or the output of [list_g3_recordings()], read
-#'   several recordings into one tibble.
+#' @param path Path to a recording folder or directly to its data file.
+#'   Several paths, or the output of [list_g3_recordings()], read several
+#'   recordings into one tibble.
 #'
 #' @return A tibble with columns:
 #' \describe{
@@ -93,6 +86,10 @@ read_g3 <- function(path, data = c("gaze", "imu", "events")) {
 #' the timestamps. The package was checked with real recordings at 50 Hz, and
 #' with simulated ones at 100 Hz.
 #'
+#' @references
+#' Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+#' <https://go.tobii.com/tobii-pro-glasses-3-developer-guide>
+#'
 #' @examples
 #' gaze <- read_g3_gaze(g3_example())
 #' gaze
@@ -101,7 +98,7 @@ read_g3 <- function(path, data = c("gaze", "imu", "events")) {
 #' read_g3_gaze(recordings)
 #' @export
 read_g3_gaze <- function(path) {
-  read_many(path, "gaze", "gazedata.gz", parse_gaze)
+  read_many(path, "gaze")
 }
 
 #' Read inertial measurement unit data
@@ -111,9 +108,7 @@ read_g3_gaze <- function(path) {
 #' `NA` for the sensors not sampled at that time. Lines that cannot be parsed
 #' are skipped with a warning.
 #'
-#' @param path Path to a recording folder or directly to an `imudata.gz`
-#'   file. Several paths, or the output of [list_g3_recordings()], read
-#'   several recordings into one tibble.
+#' @inheritParams read_g3_gaze
 #'
 #' @return A tibble with columns `recording` (see [read_g3_gaze()]), `time`
 #'   (seconds since the start of the recording), `accel_x`, `accel_y`,
@@ -123,11 +118,13 @@ read_g3_gaze <- function(path) {
 #'   squared, rotation in degrees per second and the magnetic field in
 #'   microtesla.
 #'
+#' @inherit read_g3_gaze references
+#'
 #' @examples
 #' read_g3_imu(g3_example())
 #' @export
 read_g3_imu <- function(path) {
-  read_many(path, "imu", "imudata.gz", parse_imu)
+  read_many(path, "imu")
 }
 
 #' Read event data
@@ -136,9 +133,7 @@ read_g3_imu <- function(path) {
 #' to the glasses through the API during the recording. Lines that cannot be
 #' parsed are skipped with a warning.
 #'
-#' @param path Path to a recording folder or directly to an `eventdata.gz`
-#'   file. Several paths, or the output of [list_g3_recordings()], read
-#'   several recordings into one tibble.
+#' @inheritParams read_g3_gaze
 #'
 #' @return A tibble with columns `recording` (see [read_g3_gaze()]), `time`
 #'   (seconds since the start of the recording), `type` (for example
@@ -150,13 +145,13 @@ read_g3_imu <- function(path) {
 #' read_g3_events(g3_example())
 #' @export
 read_g3_events <- function(path) {
-  read_many(path, "events", "eventdata.gz", parse_events)
+  read_many(path, "events")
 }
 
-read_many <- function(path, stream, default, parser) {
+read_many <- function(path, stream) {
   files <- path |>
     g3_paths() |>
-    purrr::map_chr(\(p) resolve_file(p, stream, default))
+    purrr::map_chr(\(p) resolve_file(p, stream, streams[[stream]]$file))
   missing <- files[!file.exists(files)]
   if (length(missing) > 0L) {
     stop("File not found: ", paste(missing, collapse = ", "), call. = FALSE)
@@ -167,9 +162,10 @@ read_many <- function(path, stream, default, parser) {
     stop("`path` gives the same file more than once: ", paste(twice, collapse = ", "),
          call. = FALSE)
   }
+  parse <- streams[[stream]]$parse
   tryCatch(
     files |>
-      purrr::map2(recording_ids(files), \(f, id) read_stream(f, parser, id)) |>
+      purrr::map2(recording_ids(files), \(f, id) read_stream(f, parse, id)) |>
       purrr::list_rbind(),
     purrr_error_indexed = function(e) stop(conditionMessage(e$parent), call. = FALSE)
   )
@@ -179,9 +175,9 @@ read_stream <- function(file, parser, id) {
   out <- parser(file)
   n <- sum(is.na(out$time))
   if (n > 0L) {
-    warning(sprintf("%s: %d line%s no valid timestamp. `time` is `NA` for %s.",
-                    file, n, if (n == 1L) " has" else "s have", if (n == 1L) "it" else "them"),
-            call. = FALSE)
+    warning(sprintf(ngettext(n, "%s: %d line has no valid timestamp. `time` is `NA` for it.",
+                             "%s: %d lines have no valid timestamp. `time` is `NA` for them."),
+                    file, n), call. = FALSE)
   }
   add_recording(out, id)
 }
@@ -226,10 +222,10 @@ sorted <- function(recs, ...) {
 }
 
 parse_gaze <- function(file) {
-  recs <- file |> read_records() |> of_type("gaze", file)
-  if (length(recs) == 0L) {
-    return(empty_gaze())
-  }
+  file |> read_records() |> of_type("gaze", file) |> gaze_table()
+}
+
+gaze_table <- function(recs) {
   d <- field(recs, "data")
   eye <- function(side) {
     e <- field(d, paste0("eye", side))
@@ -253,18 +249,6 @@ parse_gaze <- function(file) {
       valid_right = !is.na(right_pupil) | !is.na(right_origin_x),
       valid = !is.na(gaze2d_x)
     )
-}
-
-empty_gaze <- function() {
-  eye_cols <- c("origin_x", "origin_y", "origin_z",
-                "direction_x", "direction_y", "direction_z", "pupil")
-  cols <- c("time", "gaze2d_x", "gaze2d_y", "gaze3d_x", "gaze3d_y", "gaze3d_z",
-            paste0("left_", eye_cols), paste0("right_", eye_cols))
-  cols |>
-    purrr::set_names() |>
-    purrr::map(\(col) numeric(0)) |>
-    tibble::as_tibble() |>
-    dplyr::mutate(valid_left = logical(0), valid_right = logical(0), valid = logical(0))
 }
 
 parse_imu <- function(file) {
@@ -291,3 +275,9 @@ parse_events <- function(file) {
       purrr::map_chr(\(x) x |> jsonlite::toJSON(auto_unbox = TRUE, digits = NA) |> as.character())
   )
 }
+
+streams <- list(
+  gaze = list(file = "gazedata.gz", parse = parse_gaze),
+  imu = list(file = "imudata.gz", parse = parse_imu),
+  events = list(file = "eventdata.gz", parse = parse_events)
+)

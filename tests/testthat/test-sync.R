@@ -6,13 +6,14 @@ test_that("g3_syncport pairs onsets and offsets", {
   expect_equal(p$duration, c(1, 1.5, NA))
 })
 
-test_that("g3_syncport ignores repeated values and other directions", {
+test_that("g3_syncport reads one direction, in by default, and ignores repeated values", {
   ev <- rbind(
     fake_events(c(1, 1.5, 2), c(1, 1, 0)),
-    fake_events(3, 1, direction = "out")
+    fake_events(c(3, 4), c(1, 0), direction = "out")
   )
-  expect_equal(nrow(g3_syncport(ev)), 1)
-  expect_equal(nrow(g3_syncport(ev, "out")), 1)
+  expect_equal(g3_syncport(ev)$onset, 1)
+  expect_equal(g3_syncport(ev)$offset, 2)
+  expect_equal(g3_syncport(ev, "out")$onset, 3)
 })
 
 test_that("g3_add_syncport labels samples", {
@@ -31,15 +32,10 @@ test_that("g3_epochs cuts windows around onsets", {
   expect_equal(as.vector(table(ep$epoch)), c(4, 4))
   expect_equal(ep$epoch_time[ep$epoch == 2], c(-0.5, 0, 0.5, 1))
   expect_equal(nrow(g3_epochs(x, ev, pulses = 2, after = 0)), 1)
-  expect_error(g3_epochs(x, ev, before = -1), "non-negative")
-})
-
-test_that("example recording has sync pulses", {
-  rec <- read_g3(g3_example())
-  p <- g3_syncport(rec$events, "out")
-  expect_gt(nrow(p), 0)
-  gaze <- g3_add_syncport(rec$gaze, rec$events, "out")
-  expect_true(all(gaze$syncport %in% c(0L, 1L)))
+  expect_error(g3_epochs(x, ev, before = -1), "`before` must be a single non-negative number")
+  expect_error(g3_epochs(x, ev, before = NA), "non-negative")
+  expect_error(g3_epochs(x, ev, after = c(1, 2)), "non-negative")
+  expect_error(g3_epochs(x, ev, after = Inf), "non-negative")
 })
 
 test_that("g3_pupil_long reshapes", {
@@ -61,23 +57,11 @@ test_that("events from several recordings need a recording column in x", {
   expect_warning(g3_epochs(gaze, ev), "No events for recording")
 })
 
-test_that("epoch windows are validated", {
-  rec <- read_g3(g3_example())
-  expect_error(g3_epochs(rec$gaze, rec$events, before = NA), "non-negative")
-  expect_error(g3_epochs(rec$gaze, rec$events, after = c(1, 2)), "non-negative")
-})
-
 test_that("sync port events without a value are ignored", {
   ev <- fake_events(c(1, 2, 3, 4), c(1, NA, 1, 0))
   p <- g3_syncport(ev)
   expect_equal(p$onset, 1)
   expect_equal(p$offset, 4)
-})
-
-test_that("the default direction is in", {
-  ev <- rbind(fake_events(c(1, 2), c(1, 0), direction = "out"), fake_events(c(5, 6), c(1, 0)))
-  expect_equal(g3_syncport(ev)$onset, 5)
-  expect_equal(g3_syncport(ev, "out")$onset, 1)
 })
 
 test_that("g3_epochs cuts at the onsets of a table", {

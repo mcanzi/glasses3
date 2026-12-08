@@ -1,10 +1,7 @@
 for (rate in c(50, 100)) {
-  set.seed(rate)
-  path <- synthetic_recording(rate = rate)
-  rec <- read_g3(path)
+  rec <- read_g3(synthetic_recording(rate = rate))
   n <- 10 * rate
-  missing <- seq_len(n) %% 37L == 0L
-  left_only <- seq_len(n) %% 23L == 0L & !missing
+  left_only <- synthetic_gaps(n)$left_only
 
   test_that(sprintf("a %d Hz recording is read completely", rate), {
     expect_equal(nrow(rec$gaze), n)
@@ -45,12 +42,8 @@ for (rate in c(50, 100)) {
 }
 
 test_that("50 Hz and 100 Hz recordings can be read together", {
-  set.seed(1)
-  root <- withr_tempdir()
-  for (rate in c(50, 100)) {
-    file.rename(synthetic_recording(rate = rate), file.path(root, paste0("rec_", rate)))
-  }
-  recs <- list_g3_recordings(root)
+  recs <- list_g3_recordings(synthetic_recordings(rec_50 = list(rate = 50),
+                                                  rec_100 = list(rate = 100)))
   gaze <- read_g3_gaze(recs)
   expect_equal(as.vector(table(gaze$recording)[c("rec_50", "rec_100")]), c(500, 1000))
   ev <- read_g3_events(recs)

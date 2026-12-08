@@ -40,12 +40,12 @@
 plot_g3_pupil <- function(x, events = NULL, eyes = c("left", "right"),
                           from = NULL, to = NULL, direction = c("in", "out"),
                           smooth = NULL) {
-  if (inherits(x, "g3_recording")) {
-    if (is.null(events)) events <- x$events
-    x <- get_gaze(x)
+  if (is.null(events) && inherits(x, "g3_recording")) {
+    events <- x$events
   }
-  if (!is.null(smooth) && (!is_number(smooth) || smooth <= 0)) {
-    stop("`smooth` must be NULL or a single positive number of seconds.", call. = FALSE)
+  x <- get_gaze(x)
+  if (!is.null(smooth)) {
+    check_number(smooth, "smooth", above = 0, unit = "seconds")
   }
   eyes <- match.arg(eyes, several.ok = TRUE)
   direction <- match.arg(direction)
@@ -99,19 +99,15 @@ plot_pupil_epochs <- function(x, eyes, from, to, smooth = NULL) {
   window <- time_window(x$epoch_time, from, to)
   from <- window[[1]]
   to <- window[[2]]
-  if (!"recording" %in% names(x)) {
-    x <- x |> dplyr::mutate(recording = "")
-  }
   d <- x |>
+    with_recording() |>
     dplyr::filter(epoch_time >= from, epoch_time <= to) |>
     dplyr::select(recording, epoch, time, epoch_time, left_pupil, right_pupil) |>
     g3_pupil_long() |>
     dplyr::filter(eye %in% eyes) |>
     dplyr::mutate(trace = paste(recording, epoch, eye))
   if (!is.null(smooth)) {
-    d <- d |>
-      dplyr::arrange(trace, epoch_time) |>
-      dplyr::mutate(pupil = running_median(epoch_time, pupil, smooth), .by = trace)
+    d <- d |> dplyr::mutate(pupil = running_median(epoch_time, pupil, smooth), .by = trace)
   }
   step <- d |>
     dplyr::distinct(trace, epoch_time) |>
@@ -145,7 +141,7 @@ plot_pupil_epochs <- function(x, eyes, from, to, smooth = NULL) {
                   caption = "Thin lines: single epochs. Thick line: mean across epochs.") +
     theme_g3()
   eye_labels <- ggplot2::as_labeller(c(left = "Left eye", right = "Right eye"))
-  if (d$recording |> unique() |> length() > 1L) {
+  if (several_recordings(d)) {
     p + ggplot2::facet_grid(rows = ggplot2::vars(.data$recording),
                             cols = ggplot2::vars(.data$eye),
                             labeller = ggplot2::labeller(.cols = eye_labels))
@@ -218,8 +214,12 @@ pulse_spans <- function(pulses, d, from, to) {
     dplyr::mutate(onset = pmax(onset, from), offset = pmin(offset, to), label = "Sync pulse")
 }
 
+with_recording <- function(x) {
+  if ("recording" %in% names(x)) x else x |> dplyr::mutate(recording = "")
+}
+
 facet_recordings <- function(p, d, scales = "fixed") {
-  if ("recording" %in% names(d) && d$recording |> unique() |> length() > 1L) {
+  if (several_recordings(d)) {
     p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$recording), scales = scales)
   }
   p
@@ -251,13 +251,9 @@ facet_recordings <- function(p, d, scales = "fixed") {
 #' @export
 plot_g3_gaze <- function(x, type = c("points", "density"), from = NULL, to = NULL,
                          bins = 40) {
-  if (inherits(x, "g3_recording")) {
-    x <- get_gaze(x)
-  }
+  x <- get_gaze(x)
   type <- match.arg(type)
-  if (!is_number(bins) || !is.finite(bins) || bins < 1) {
-    stop("`bins` must be a single number of at least 1.", call. = FALSE)
-  }
+  check_number(bins, "bins", from = 1)
   x <- plot_input(x, c("time", "gaze2d_x", "gaze2d_y"))
   window <- time_window(x$time, from, to)
   d <- x |>
@@ -274,7 +270,7 @@ plot_g3_gaze <- function(x, type = c("points", "density"), from = NULL, to = NUL
       gaze_bins(bins) |>
       ggplot2::ggplot(ggplot2::aes(x = .data$x, y = .data$y, fill = .data$samples)) +
       ggplot2::geom_tile(ggplot2::aes(width = .data$width, height = .data$height),
-                         colour = "white", linewidth = 0.15) +
+                         colour = g3_ink[["paper"]], linewidth = 0.15) +
       ggplot2::scale_fill_gradient(low = g3_ramp[["light"]], high = g3_ramp[["dark"]],
                                    name = "Samples")
   }
@@ -297,10 +293,8 @@ plot_g3_gaze <- function(x, type = c("points", "density"), from = NULL, to = NUL
 gaze_bins <- function(d, bins) {
   nx <- as.integer(bins)
   ny <- max(1L, as.integer(round(nx * 9 / 16)))
-  if (!"recording" %in% names(d)) {
-    d <- d |> dplyr::mutate(recording = "")
-  }
   d |>
+    with_recording() |>
     dplyr::mutate(
       ix = pmin(floor(gaze2d_x * nx), nx - 1L),
       iy = pmin(floor(gaze2d_y * ny), ny - 1L)
@@ -315,7 +309,7 @@ g3_eye_colours <- c(left = "#2A568C", right = "#EE6363")
 g3_eye_means <- c(left = "#1D4371", right = "#CD5555")
 
 g3_ink <- c(primary = "#1f1f1d", secondary = "#52514e", grid = "#ebeae6",
-            pulse = "#e0dfda", frame = "#8a8984")
+            pulse = "#e0dfda", frame = "#8a8984", paper = "white")
 
 g3_ramp <- c(light = "#C6D9F2", dark = "#13335A")
 
@@ -350,9 +344,7 @@ scale_colour_eyes <- function(...) {
 #'   theme_g3()
 #' @export
 theme_g3 <- function(base_size = 11) {
-  if (!is_number(base_size) || !is.finite(base_size) || base_size <= 0) {
-    stop("`base_size` must be a single positive number of points.", call. = FALSE)
-  }
+  check_number(base_size, "base_size", above = 0, unit = "points")
   ggplot2::theme_minimal(base_size = base_size) +
     ggplot2::theme(
       text = ggplot2::element_text(colour = g3_ink[["primary"]]),
@@ -370,7 +362,7 @@ theme_g3 <- function(base_size = 11) {
       plot.caption = ggplot2::element_text(colour = g3_ink[["secondary"]], hjust = 0,
                                            size = ggplot2::rel(0.85)),
       plot.caption.position = "plot",
-      plot.background = ggplot2::element_rect(fill = "white", colour = NA),
+      plot.background = ggplot2::element_rect(fill = g3_ink[["paper"]], colour = NA),
       plot.margin = ggplot2::margin(6, 14, 6, 6)
     )
 }

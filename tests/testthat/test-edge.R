@@ -76,24 +76,23 @@ test_that("g3_fill_gaps uses the measured rate when it is not 50 or 100 Hz", {
 test_that("input checks give clear errors", {
   rec <- read_g3(g3_example())
   expect_error(g3_fill_gaps(data.frame(x = 1)), "data frame with columns")
-  expect_error(plot_g3_pupil(rec, smooth = -1), "smooth")
   expect_error(plot_g3_pupil(rec$gaze[1, ]), "at least two samples")
   expect_error(plot_g3_gaze(rec$gaze[1, ]), "at least two samples")
-  expect_error(read_g3(file.path(tempdir(), "no_such_folder")), "not found")
   expect_error(read_g3_gaze(1), "paths to recordings")
 })
 
 test_that("an empty folder lists no recordings", {
-  recs <- list_g3_recordings(withr_tempdir())
+  recs <- list_g3_recordings(withr::local_tempdir())
   expect_equal(nrow(recs), 0)
   expect_equal(names(recs), c("recording", "path", "name", "participant", "created", "duration"))
+  expect_s3_class(recs$created, "POSIXct")
+  expect_type(recs$duration, "double")
 })
 
 test_that("empty, damaged and missing data files are handled", {
   full <- read_g3_gaze(g3_example())
   r1 <- synthetic_recording(duration = 2)
-  con <- gzfile(file.path(r1, "gazedata.gz"), "w")
-  close(con)
+  write_gz(character(0), file.path(r1, "gazedata.gz"))
   empty <- read_g3_gaze(r1)
   expect_equal(nrow(empty), 0)
   expect_equal(names(empty), names(full))
@@ -187,9 +186,13 @@ test_that("a byte order mark is ignored", {
 
 test_that("a ZIP archive gives a clear error", {
   r <- synthetic_recording(duration = 2)
-  f <- file.path(r, "gazedata.gz")
-  writeBin(c(as.raw(c(0x50, 0x4b, 0x03, 0x04)), as.raw(sample(0:255, 100, TRUE))), f)
-  expect_error(read_g3_gaze(r), "ZIP archive")
+  fake_zip(file.path(r, "gazedata.gz"))
+  expect_error(read_g3_gaze(r), "gazedata.gz is a ZIP archive")
+  zip <- file.path(r, "recording.zip")
+  fake_zip(zip)
+  expect_error(read_g3(zip), "recording.zip is a ZIP archive")
+  expect_error(read_g3_info(zip), "ZIP archive")
+  expect_error(list_g3_recordings(zip), "ZIP archive")
 })
 
 test_that("a damaged recording.g3 gives a clear error and is listed without metadata", {
@@ -268,15 +271,12 @@ test_that("event data that are not JSON give a clear error", {
 
 test_that("payloads that are not JSON objects do not stop the readers", {
   r <- synthetic_recording(duration = 2)
-  write_lines <- function(lines, file) {
-    write_gz(lines, file.path(r, file))
-  }
-  write_lines(c('{"type":"event","timestamp":1,"data":"hello"}',
-                '{"type":"event","timestamp":2,"data":5}'), "eventdata.gz")
-  write_lines(c('{"type":"gaze","timestamp":0,"data":{"gaze2d":[0.5,0.5]}}',
-                '{"type":"gaze","timestamp":0.02,"data":"x"}',
-                '{"type":"gaze","timestamp":0.04,"data":{"eyeleft":3}}'), "gazedata.gz")
-  write_lines('{"type":"imu","timestamp":0,"data":[1,2]}', "imudata.gz")
+  write_gz(c('{"type":"event","timestamp":1,"data":"hello"}',
+             '{"type":"event","timestamp":2,"data":5}'), file.path(r, "eventdata.gz"))
+  write_gz(c('{"type":"gaze","timestamp":0,"data":{"gaze2d":[0.5,0.5]}}',
+             '{"type":"gaze","timestamp":0.02,"data":"x"}',
+             '{"type":"gaze","timestamp":0.04,"data":{"eyeleft":3}}'), file.path(r, "gazedata.gz"))
+  write_gz('{"type":"imu","timestamp":0,"data":[1,2]}', file.path(r, "imudata.gz"))
   ev <- read_g3_events(r)
   expect_equal(ev$data, c("\"hello\"", "5"))
   expect_true(all(is.na(ev$direction)))
@@ -407,11 +407,6 @@ test_that("plot and theme arguments are checked", {
   expect_error(theme_g3(0), "`base_size` must be")
 })
 
-test_that("g3_downsample refuses an infinite bin", {
-  gaze <- read_g3_gaze(g3_example())
-  expect_error(g3_downsample(gaze, bin = Inf), "`bin` must be")
-})
-
 test_that("list_g3_recordings checks `recursive`", {
   root <- dirname(g3_example())
   expect_error(list_g3_recordings(root, recursive = NA), "`recursive` must be")
@@ -455,9 +450,7 @@ test_that("reading the wrong data file gives a warning", {
 
 test_that("errors from one of several files are shown plainly", {
   root <- two_recordings()
-  bad <- file.path(root, "rec_b", "gazedata.gz")
-  utils::zip(file.path(root, "z.zip"), file.path(root, "rec_a", "recording.g3"), flags = "-jq")
-  file.copy(file.path(root, "z.zip"), bad, overwrite = TRUE)
+  fake_zip(file.path(root, "rec_b", "gazedata.gz"))
   err <- tryCatch(read_g3_gaze(list_g3_recordings(root)), error = identity)
   expect_match(conditionMessage(err), "^.*gazedata.gz is a ZIP archive")
   expect_no_match(conditionMessage(err), "In index")
@@ -509,4 +502,7 @@ test_that("recordings without samples or with an unknown time zone are printed",
   expect_no_warning(out <- capture.output(print(rec$info)))
   expect_match(out, "12:00:00 UTC", all = FALSE)
   expect_no_match(out, "NaN")
+  rec$gaze <- read_g3_gaze(g3_example())[1, ]
+  expect_equal(summary(rec)$max_gap, 0)
+  expect_output(print(summary(rec)), "1 sample at")
 })

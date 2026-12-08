@@ -49,7 +49,7 @@ g3_quality <- function(x, by = NULL) {
     stop("`g3_quality()` works on gaze data with one row per sample. Use it ",
          "before `g3_pupil_long()`.", call. = FALSE)
   }
-  flags <- c("valid", "valid_left", "valid_right") |> intersect(names(x))
+  flags <- validity_cols |> intersect(names(x))
   wrong <- flags |> purrr::discard(\(col) is.logical(x[[col]]))
   if (length(wrong) > 0L) {
     stop("These columns of `x` must be logical: ", paste(wrong, collapse = ", "),

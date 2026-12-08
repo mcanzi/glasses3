@@ -37,3 +37,7 @@ gaze |>
   dplyr::select(left_azimuth, left_elevation, vergence) |>
   summary()
 }
+\references{
+Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+\url{https://go.tobii.com/tobii-pro-glasses-3-developer-guide}
+}

@@ -30,11 +30,10 @@ the video, such as areas of interest.
 \details{
 The Tobii Pro Glasses 3 Developer Guide gives the scene video as 25
 frames per second, and states that all data streams are timestamped by
-the same clock. Frame \code{k} is taken to start at \code{start + k / fps} seconds
-since the start of the recording. The guide does not say when the first
-frame is taken, so \code{start} defaults to 0. Check the alignment against an
-event visible in the video, such as a light switched on by a sync port
-pulse, and set \code{start} if needed.
+the same clock and that time 0 is the first frame of the scene video.
+Frame \code{k} is taken to start at \code{start + k / fps} seconds since the start
+of the recording. If an event visible in the video, such as a light
+switched on by a sync port pulse, shows another offset, set \code{start}.
 }
 \examples{
 gaze <- g3_add_frame(read_g3_gaze(g3_example()))
@@ -45,4 +44,8 @@ gaze |>
 gaze |>
   dplyr::summarise(gaze2d_x = mean(gaze2d_x, na.rm = TRUE),
                    gaze2d_y = mean(gaze2d_y, na.rm = TRUE), .by = frame)
+}
+\references{
+Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+\url{https://go.tobii.com/tobii-pro-glasses-3-developer-guide}
 }

@@ -173,8 +173,8 @@ g3_add_syncport <- function(x, events, direction = c("in", "out")) {
 g3_epochs <- function(x, events, before = 0, after = 1,
                       direction = c("in", "out"), pulses = NULL) {
   check_df(x, "time", "x")
-  check_seconds(before, "before")
-  check_seconds(after, "after")
+  check_number(before, "before", from = 0)
+  check_number(after, "after", from = 0)
   direction <- match.arg(direction)
   onsets <- epoch_onsets(events, direction, pulses)
   check_recordings(x, events)
@@ -208,9 +208,9 @@ epoch_onsets <- function(events, direction, pulses) {
     }
     n <- sum(!is.finite(events$onset))
     if (n > 0L) {
-      warning(sprintf("%d onset%s in `events` %s no value and %s left out.", n,
-                      if (n == 1L) "" else "s", if (n == 1L) "has" else "have",
-                      if (n == 1L) "is" else "are"), call. = FALSE)
+      warning(sprintf(ngettext(n, "%d onset in `events` has no value and is left out.",
+                               "%d onsets in `events` have no value and are left out."), n),
+              call. = FALSE)
     }
     return(events |> drop_groups() |> dplyr::filter(is.finite(onset)))
   }
@@ -251,7 +251,7 @@ g3_pupil_long <- function(gaze) {
   gaze |>
     drop_groups() |>
     dplyr::select(
-      !(dplyr::matches("^(left|right)_") | dplyr::any_of(c("valid_left", "valid_right"))),
+      !(dplyr::matches("^(left|right)_") | dplyr::any_of(setdiff(validity_cols, "valid"))),
       left_pupil,
       right_pupil
     ) |>
@@ -275,16 +275,15 @@ by_recording <- function(x, fun) {
 }
 
 check_recordings <- function(x, events) {
-  ev_ids <- if ("recording" %in% names(events)) unique(events$recording) else NULL
   if (!"recording" %in% names(x)) {
-    if (length(ev_ids) > 1L) {
+    if (several_recordings(events)) {
       stop("`events` holds several recordings, but `x` has no `recording` ",
            "column to match them to.", call. = FALSE)
     }
     return(invisible())
   }
-  if (!is.null(ev_ids)) {
-    x$recording |> unique() |> setdiff(ev_ids) |> warn_recordings(what = "No events")
+  if ("recording" %in% names(events)) {
+    x$recording |> setdiff(events$recording) |> warn_recordings(what = "No events")
   }
   invisible()
 }

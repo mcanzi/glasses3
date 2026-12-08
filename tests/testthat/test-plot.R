@@ -30,14 +30,10 @@ test_that("gaze density bins are square in the video", {
 })
 
 test_that("an open pulse is shaded to the end of its own recording", {
-  set.seed(5)
-  root <- withr_tempdir()
-  short <- synthetic_recording(rate = 50, duration = 4)
-  long <- synthetic_recording(rate = 50, duration = 10)
+  root <- synthetic_recordings(short = list(rate = 50, duration = 4),
+                               long = list(rate = 50, duration = 10))
   write_gz('{"type":"syncport","timestamp":3.000000,"data":{"direction":"in","value":1}}',
-           file.path(short, "eventdata.gz"))
-  file.rename(short, file.path(root, "short"))
-  file.rename(long, file.path(root, "long"))
+           file.path(root, "short", "eventdata.gz"))
   recs <- list_g3_recordings(root)
   gaze <- read_g3_gaze(recs)
   p <- plot_g3_pupil(gaze, read_g3_events(recs))
@@ -66,6 +62,7 @@ test_that("plot_g3_pupil draws a smoothed line", {
   expect_s3_class(plot_g3_pupil(ep, smooth = 0.2), "ggplot")
   expect_error(plot_g3_pupil(rec, smooth = 0), "positive")
   expect_error(plot_g3_pupil(rec, smooth = c(1, 2)), "positive")
+  expect_error(plot_g3_pupil(rec, smooth = Inf), "positive")
 })
 
 test_that("time windows are validated", {

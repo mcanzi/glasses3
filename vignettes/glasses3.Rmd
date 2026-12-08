@@ -13,7 +13,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height
 
 ```{css, echo = FALSE}
 .hl {
-  background: color-mix(in srgb, var(--hornbill, #f2d45c) 25%, transparent);
+  background: color-mix(in srgb, var(--hornbill, #e6cf72) 25%, transparent);
   padding: 0 0.15em;
   border-radius: 3px;
 }
@@ -71,7 +71,7 @@ The grey areas mark the [sync port pulses]{.hl}. `g3_syncport()` lists them with
 g3_syncport(rec$events, direction = "out")
 ```
 
-`g3_add_syncport()` keeps every sample and adds the sync port state, the number of the most recent pulse and the time since its onset. This suits models of the whole recording, where cutting epochs would drop the samples between pulses.
+`g3_add_syncport()` keeps every sample and adds the sync port state, the number of the most recent pulse and the time since its onset. Keeping every sample suits models of the whole recording, where cutting epochs would drop the samples between pulses.
 
 ```{r}
 tagged <- g3_add_syncport(rec$gaze, rec$events, direction = "out")
@@ -132,7 +132,7 @@ glasses3 leaves [pupil preprocessing]{.hl} to other packages. PupillometryR, gaz
 
 `plot_g3_gaze()` shows where the wearer looked in the scene camera image. The top of the plot is the top of the video frame.
 
-```{r, fig.height = 4}
+```{r}
 plot_g3_gaze(rec)
 ```
 
@@ -166,7 +166,7 @@ g3_add_clock_time(rec$gaze, rec) |>
 
 ## Scene video
 
-The scene camera films at 25 frames per second. `g3_add_frame()` adds the number of the [video frame]{.hl} shown at each sample, counted from 0, so that codes made frame by frame from the video, such as areas of interest, can be joined to the samples. The first frame is taken to start with the recording. If an event visible in the video shows otherwise, set `start` to the time of the first frame.
+The scene camera films at 25 frames per second. `g3_add_frame()` adds the number of the [video frame]{.hl} shown at each sample, counted from 0, so that codes made frame by frame from the video, such as areas of interest, can be joined to the samples. The Tobii Pro Glasses 3 Developer Guide puts the first frame at time 0. If an event visible in the video shows otherwise, set `start` to the time of the first frame.
 
 ```{r}
 g3_add_frame(rec$gaze) |>
@@ -176,10 +176,11 @@ g3_add_frame(rec$gaze) |>
 
 ## Damaged files and gaps
 
-A file that was cut off, for example by an interrupted copy from the SD card, is still read. The readers skip the damaged lines, return the intact samples and give a warning that names the skipped lines. A file whose compressed data are damaged cannot be read and gives an error. `g3_fill_gaps()` then inserts empty rows where samples are missing, so the time series is evenly spaced again before preprocessing.
+A file that was cut off, for example by an interrupted copy from the SD card, is still read. The readers skip the damaged lines, return the intact samples and give a warning that names the skipped lines. A file whose compressed data are damaged cannot be read and gives an error. `g3_fill_gaps()` then inserts empty rows where samples are missing, so the time series is evenly spaced again before preprocessing. Here ten samples are removed from the example and put back as empty rows.
 
 ```{r}
-filled <- g3_fill_gaps(rec$gaze)
+gappy <- slice(rec$gaze, -(100:109))
+filled <- g3_fill_gaps(gappy)
 count(filled, inserted)
 ```
 

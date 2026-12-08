@@ -5,17 +5,21 @@
 #' @param path Path to a recording folder.
 #'
 #' @return A list of class `g3_info` with these elements:
-#'   * `name` and `uuid` of the recording
-#'   * `created`, the start time (POSIXct, UTC), and `timezone`
-#'   * `duration` in seconds
-#'   * `gaze_samples` and `gaze_valid_samples`, as counted by the glasses
-#'   * `participant`, as entered when recording
-#'   * `firmware` version
-#'   * `recording_unit` and `head_unit` serial numbers
-#'   * `files`, the names of the data files
-#'   * `scene_camera`, the camera calibration
-#'   * `meta`, all files in the `meta` folder as character strings, or as
-#'     raw vectors for files that are not UTF-8 text
+#' \describe{
+#'   \item{name, uuid}{Name and identifier of the recording.}
+#'   \item{created}{Start time (POSIXct, UTC).}
+#'   \item{timezone}{Time zone of the glasses.}
+#'   \item{duration}{Duration in seconds.}
+#'   \item{gaze_samples, gaze_valid_samples}{Number of gaze samples and of
+#'     valid ones, as counted by the glasses.}
+#'   \item{participant}{Participant, as entered when recording.}
+#'   \item{firmware}{Firmware version.}
+#'   \item{recording_unit, head_unit}{Serial numbers.}
+#'   \item{files}{Names of the data files and of the scene video.}
+#'   \item{scene_camera}{Calibration of the scene camera.}
+#'   \item{meta}{All files in the `meta` folder as character strings, or as
+#'     raw vectors for files that are not UTF-8 text.}
+#' }
 #'
 #' @examples
 #' read_g3_info(g3_example())
@@ -68,7 +72,7 @@ read_g3_info <- function(path) {
 
 start_time <- function(created, path) {
   text <- scalar_chr(created)
-  out <- as.POSIXct(text, format = "%Y-%m-%dT%H:%M:%OSZ", tz = "UTC")
+  out <- utc_time(text, format = "%Y-%m-%dT%H:%M:%OSZ")
   if (!is.na(text) && is.na(out)) {
     warning("Could not read the start time \"", text, "\" in ",
             file.path(path, "recording.g3"), ". `created` is `NA`.", call. = FALSE)
@@ -115,21 +119,13 @@ meta_text <- function(meta, key) {
 #' read_g3_gaze(recordings)
 #' @export
 list_g3_recordings <- function(path, recursive = TRUE) {
-  if (!is.character(path) || length(path) != 1L || !dir.exists(path)) {
-    stop("Folder not found: ", paste(path, collapse = ", "), call. = FALSE)
-  }
+  check_folder(path, "folder")
   if (!isTRUE(recursive) && !isFALSE(recursive)) {
     stop("`recursive` must be `TRUE` or `FALSE`.", call. = FALSE)
   }
   files <- list.files(path, pattern = "^recording\\.g3$", recursive = recursive,
                       full.names = TRUE)
   dirs <- dirname(files)
-  if (length(dirs) == 0L) {
-    return(tibble::tibble(recording = character(0), path = character(0),
-                          name = character(0), participant = character(0),
-                          created = as.POSIXct(character(0), tz = "UTC"),
-                          duration = numeric(0)))
-  }
   infos <- dirs |> purrr::map(\(d) tryCatch(read_g3_info(d), error = function(e) NULL))
   damaged <- dirs[purrr::map_lgl(infos, is.null)]
   if (length(damaged) > 0L) {
@@ -138,13 +134,13 @@ list_g3_recordings <- function(path, recursive = TRUE) {
   }
   infos <- infos |>
     purrr::map(\(i) i %||% list(name = NA_character_, participant = NA_character_,
-                                created = as.POSIXct(NA, tz = "UTC"), duration = NA_real_))
+                                created = utc_time(NA), duration = NA_real_))
   tibble::tibble(
     recording = file.path(dirs, "recording.g3") |> recording_ids(),
     path = dirs,
     name = infos |> purrr::map_chr(\(i) as.character(i$name)),
     participant = infos |> purrr::map_chr(\(i) as.character(i$participant)),
-    created = infos |> purrr::map("created") |> purrr::list_c(),
+    created = infos |> purrr::map("created") |> purrr::list_c(ptype = utc_time()),
     duration = infos |> purrr::map_dbl(\(i) as.numeric(i$duration))
   ) |>
     dplyr::arrange(created)

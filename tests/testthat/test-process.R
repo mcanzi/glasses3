@@ -15,11 +15,7 @@ test_that("g3_fill_gaps restores dropped samples", {
 })
 
 test_that("g3_fill_gaps works per recording and on the example", {
-  set.seed(3)
-  root <- withr_tempdir()
-  for (rate in c(50, 100)) {
-    file.rename(synthetic_recording(rate = rate), file.path(root, paste0("rec_", rate)))
-  }
+  root <- synthetic_recordings(rec_50 = list(rate = 50), rec_100 = list(rate = 100))
   gaze <- read_g3_gaze(list_g3_recordings(root))
   gaze <- gaze[-c(10, 11, 700), ]
   filled <- g3_fill_gaps(gaze)
@@ -63,7 +59,17 @@ test_that("g3_downsample averages within bins", {
   expect_true(is.na(out$left_pupil[1]))
   expect_equal(g3_downsample(x, bin = 0.1, min_valid = 0)$left_pupil[1], 5)
   expect_error(g3_downsample(x, bin = 0), "positive")
+  expect_error(g3_downsample(x, bin = Inf), "`bin` must be a single positive number of seconds")
   expect_error(g3_downsample(x, min_valid = 2), "between 0 and 1")
+})
+
+test_that("g3_downsample keeps the magnetometer of IMU data", {
+  imu <- read_g3_imu(g3_example())
+  ds <- g3_downsample(imu, bin = 0.5)
+  expect_equal(sum(ds$samples), nrow(imu))
+  expect_false(anyNA(ds$mag_x))
+  expect_false(anyNA(ds$accel_x))
+  expect_equal(ds$mag_x[1], mean(imu$mag_x[imu$time < 0.5], na.rm = TRUE))
 })
 
 test_that("g3_downsample keeps recordings, epochs and eyes apart", {
@@ -175,5 +181,6 @@ test_that("g3_add_clock_time adds the start time", {
   expect_equal(nrow(multi), nrow(gaze))
   expect_false(anyNA(multi$clock_time))
   expect_error(g3_add_clock_time(gaze, rec), "recording")
+  expect_error(g3_add_clock_time(gaze, data.frame(created = "x")), "must be POSIXct")
   expect_warning(g3_add_clock_time(gaze, recs[1, ]), "No start time for recording: rec_b")
 })

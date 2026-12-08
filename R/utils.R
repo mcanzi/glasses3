@@ -2,9 +2,7 @@ read_records <- function(file) {
   if (!file.exists(file)) {
     stop("File not found: ", file, call. = FALSE)
   }
-  if (identical(readBin(file, "raw", 4L), as.raw(c(0x50, 0x4b, 0x03, 0x04)))) {
-    stop(file, " is a ZIP archive. Unzip it and read the files inside.", call. = FALSE)
-  }
+  stop_if_zip(file)
   con <- gzfile(file, open = "rt")
   on.exit(close(con))
   warned <- NULL
@@ -37,9 +35,10 @@ read_records <- function(file) {
     bad <- which(!ok)
     parsed <- parse_lines(lines[ok])
   }
+  n <- length(bad)
   shown <- bad |> utils::head(5L) |> paste(collapse = ", ")
-  if (length(bad) > 5L) shown <- paste0(shown, ", ...")
-  hint <- if (length(bad) == length(lines)) {
+  if (n > 5L) shown <- paste0(shown, ", ...")
+  hint <- if (n == length(lines)) {
     "No line could be read. Is this a Glasses 3 data file in UTF-8?"
   } else if (any(not_utf8)) {
     "Some lines are not valid UTF-8."
@@ -47,8 +46,9 @@ read_records <- function(file) {
     "The file may be incomplete."
   }
   warning(sprintf(
-    "%s: skipped %d damaged line%s (line %s). %s",
-    file, length(bad), if (length(bad) == 1L) "" else "s", shown, hint
+    ngettext(n, "%s: skipped %d damaged line (line %s). %s",
+             "%s: skipped %d damaged lines (lines %s). %s"),
+    file, n, shown, hint
   ), call. = FALSE)
   parsed[purrr::map_lgl(parsed, is.list)]
 }
@@ -163,32 +163,65 @@ sampling_rate <- function(time) {
   1 / stats::median(steps)
 }
 
-check_seconds <- function(x, what) {
-  if (!is_number(x) || x < 0) {
-    stop("`", what, "` must be a single non-negative number.", call. = FALSE)
+check_number <- function(x, what, above = -Inf, from = -Inf, to = Inf, unit = NULL) {
+  if (is_number(x) && is.finite(x) && x > above && x >= from && x <= to) {
+    return(invisible())
+  }
+  kind <- if (above == 0) {
+    "positive number"
+  } else if (from == 0 && to == 1) {
+    "number between 0 and 1"
+  } else if (from == 0) {
+    "non-negative number"
+  } else if (from > -Inf) {
+    paste("number of at least", from)
+  } else {
+    "number"
+  }
+  stop("`", what, "` must be a single ", kind, if (!is.null(unit)) paste(" of", unit), ".",
+       call. = FALSE)
+}
+
+check_folder <- function(path, folder = "recording folder") {
+  if (!is.character(path) || length(path) != 1L || is.na(path)) {
+    stop("`path` must be the path to a ", folder, ".", call. = FALSE)
+  }
+  if (file.exists(path) && !dir.exists(path)) {
+    stop_if_zip(path)
+    stop("`path` must be a ", folder, ", not a file: ", path, call. = FALSE)
+  }
+  if (!dir.exists(path)) {
+    stop(stringr::str_to_sentence(folder), " not found: ", path, call. = FALSE)
   }
 }
 
-check_folder <- function(path) {
-  if (!is.character(path) || length(path) != 1L || is.na(path)) {
-    stop("`path` must be the path to a recording folder.", call. = FALSE)
-  }
-  if (file.exists(path) && !dir.exists(path)) {
-    stop("`path` must be a recording folder, not a file: ", path, call. = FALSE)
-  }
-  if (!dir.exists(path)) {
-    stop("Recording folder not found: ", path, call. = FALSE)
+stop_if_zip <- function(file) {
+  if (identical(readBin(file, "raw", 4L), as.raw(c(0x50, 0x4b, 0x03, 0x04)))) {
+    stop(file, " is a ZIP archive. Unzip it first.", call. = FALSE)
   }
 }
 
 warn_recordings <- function(what, ids) {
   if (length(ids) > 0L) {
-    warning(what, " for recording", if (length(ids) > 1L) "s", ": ",
+    warning(what, ngettext(length(ids), " for recording: ", " for recordings: "),
             paste(ids, collapse = ", "), call. = FALSE)
   }
 }
 
+several_recordings <- function(d) {
+  "recording" %in% names(d) && dplyr::n_distinct(d$recording) > 1L
+}
+
+validity_cols <- c("valid", "valid_left", "valid_right")
+
+is_imu <- function(x) {
+  any(c("accel_x", "gyro_x", "mag_x") %in% names(x))
+}
+
 get_gaze <- function(x) {
+  if (!inherits(x, "g3_recording")) {
+    return(x)
+  }
   if (is.null(x$gaze)) {
     stop("This recording was read without gaze data. Use `read_g3()` with ",
          "\"gaze\" in `data`.", call. = FALSE)
@@ -220,4 +253,8 @@ restore_groups <- function(out, x) {
 
 drop_groups <- function(x) {
   x |> dplyr::ungroup() |> tibble::as_tibble()
+}
+
+utc_time <- function(x = character(0), ...) {
+  as.POSIXct(x, tz = "UTC", ...)
 }

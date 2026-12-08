@@ -7,9 +7,9 @@
 read_g3_imu(path)
 }
 \arguments{
-\item{path}{Path to a recording folder or directly to an \code{imudata.gz}
-file. Several paths, or the output of \code{\link[=list_g3_recordings]{list_g3_recordings()}}, read
-several recordings into one tibble.}
+\item{path}{Path to a recording folder or directly to its data file.
+Several paths, or the output of \code{\link[=list_g3_recordings]{list_g3_recordings()}}, read several
+recordings into one tibble.}
 }
 \value{
 A tibble with columns \code{recording} (see \code{\link[=read_g3_gaze]{read_g3_gaze()}}), \code{time}
@@ -28,4 +28,8 @@ are skipped with a warning.
 }
 \examples{
 read_g3_imu(g3_example())
+}
+\references{
+Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+\url{https://go.tobii.com/tobii-pro-glasses-3-developer-guide}
 }

@@ -37,30 +37,33 @@
 #' @export
 g3_fill_gaps <- function(x, rate = NULL) {
   check_df(x, "time", "x")
-  if (any(c("accel_x", "gyro_x", "mag_x") %in% names(x))) {
+  if (is_imu(x)) {
     stop("`g3_fill_gaps()` works on gaze data. IMU data mix sensors sampled ",
          "at different rates, so there is no single sample interval.", call. = FALSE)
   }
-  if (!is.null(rate) && (!is_number(rate) || rate <= 0 || !is.finite(rate))) {
-    stop("`rate` must be a single positive number.", call. = FALSE)
+  if (!is.null(rate)) {
+    check_number(rate, "rate", above = 0)
   }
   pieces <- c("epoch", "eye") |> intersect(names(x))
+  known <- c("recording", names(gaze_table(list())), "inserted", "syncport", "pulse_time",
+             "epoch_time", "clock_time", "frame", "left_azimuth", "right_azimuth",
+             "left_elevation", "right_elevation", "vergence", "left_velocity", "right_velocity")
   out <- by_recording(x, function(xi, id) {
     r <- rate %||% (xi$time |> sampling_rate() |> nominal_rate())
     if (length(pieces) == 0L) {
-      return(fill_one(xi, id, r))
+      return(fill_one(xi, id, r, known))
     }
     xi |>
       dplyr::group_by(dplyr::across(dplyr::all_of(pieces))) |>
       dplyr::group_split() |>
-      purrr::map(\(piece) fill_one(piece, id, r)) |>
+      purrr::map(\(piece) fill_one(piece, id, r, known)) |>
       purrr::list_rbind() |>
       dplyr::arrange(dplyr::across(dplyr::any_of("epoch")), time)
   })
   out |> restore_groups(x)
 }
 
-fill_one <- function(xi, id, r) {
+fill_one <- function(xi, id, r, known) {
   xi <- xi |> dplyr::arrange(time)
   if (!"inserted" %in% names(xi)) {
     xi <- xi |> dplyr::mutate(inserted = FALSE)
@@ -76,12 +79,12 @@ fill_one <- function(xi, id, r) {
   }
   gap <- rep(seq_along(k), k)
   step <- sequence(k[k > 0])
-  flags <- c("valid", "valid_left", "valid_right") |>
+  flags <- validity_cols |>
     intersect(names(xi)) |>
     purrr::set_names() |>
     purrr::map(\(v) FALSE)
   constant <- xi |>
-    dplyr::select(!dplyr::any_of(g3_columns())) |>
+    dplyr::select(!dplyr::any_of(known)) |>
     dplyr::select(dplyr::where(\(v) is.atomic(v) && length(unique(v)) == 1L)) |>
     dplyr::slice(1)
   offset <- step / (k[gap] + 1) * dt[gap]
@@ -100,12 +103,6 @@ fill_one <- function(xi, id, r) {
   xi |>
     dplyr::bind_rows(new |> dplyr::select(dplyr::any_of(names(xi)))) |>
     dplyr::arrange(time)
-}
-
-g3_columns <- function() {
-  c("recording", names(empty_gaze()), "inserted", "syncport", "pulse_time", "epoch_time",
-    "clock_time", "frame", "left_azimuth", "right_azimuth", "left_elevation",
-    "right_elevation", "vergence", "left_velocity", "right_velocity")
 }
 
 nominal_rate <- function(r) {
@@ -139,6 +136,8 @@ nominal_rate <- function(r) {
 #' }
 #' Samples without a direction for an eye get `NA`. The result is a tibble,
 #' and if `gaze` is a grouped tibble, it has the same groups.
+#'
+#' @inherit read_g3_gaze references
 #'
 #' @examples
 #' gaze <- g3_gaze_angles(read_g3_gaze(g3_example()))
@@ -251,7 +250,6 @@ g3_add_clock_time <- function(x, recordings) {
   check_df(x, "time", "x")
   starts <- recording_starts(recordings)
   d <- x |> drop_groups()
-  n_x <- if ("recording" %in% names(d)) d$recording |> unique() |> length() else 1L
   if ("recording" %in% names(starts) && "recording" %in% names(d)) {
     known <- starts$recording[!is.na(starts$created)]
     d$recording |> unique() |> setdiff(known) |> warn_recordings(what = "No start time")
@@ -260,7 +258,7 @@ g3_add_clock_time <- function(x, recordings) {
                        by = "recording", relationship = "many-to-one") |>
       dplyr::mutate(clock_time = .start + time, .after = time) |>
       dplyr::select(!.start)
-  } else if (nrow(starts) == 1L && n_x <= 1L) {
+  } else if (nrow(starts) == 1L && !several_recordings(d)) {
     if (is.na(starts$created)) {
       warning("No start time for the recording.", call. = FALSE)
     }
@@ -289,8 +287,9 @@ recording_starts <- function(recordings) {
     dplyr::distinct()
   dup <- starts$recording[duplicated(starts$recording)] |> unique()
   if (length(dup) > 0L) {
-    stop("`recordings` gives more than one start time for recording",
-         if (length(dup) > 1L) "s", ": ", paste(dup, collapse = ", "), call. = FALSE)
+    stop("`recordings` gives more than one start time for ",
+         ngettext(length(dup), "recording: ", "recordings: "), paste(dup, collapse = ", "),
+         call. = FALSE)
   }
   starts
 }
@@ -303,11 +302,10 @@ recording_starts <- function(recordings) {
 #'
 #' The Tobii Pro Glasses 3 Developer Guide gives the scene video as 25
 #' frames per second, and states that all data streams are timestamped by
-#' the same clock. Frame `k` is taken to start at `start + k / fps` seconds
-#' since the start of the recording. The guide does not say when the first
-#' frame is taken, so `start` defaults to 0. Check the alignment against an
-#' event visible in the video, such as a light switched on by a sync port
-#' pulse, and set `start` if needed.
+#' the same clock and that time 0 is the first frame of the scene video.
+#' Frame `k` is taken to start at `start + k / fps` seconds since the start
+#' of the recording. If an event visible in the video, such as a light
+#' switched on by a sync port pulse, shows another offset, set `start`.
 #'
 #' @param x A data frame with a `time` column, such as the output of
 #'   [read_g3_gaze()], [read_g3_imu()], [read_g3_events()] or [g3_epochs()].
@@ -321,6 +319,8 @@ recording_starts <- function(recordings) {
 #'   without a time get `NA`. If `x` is a grouped tibble, the result has the
 #'   same groups.
 #'
+#' @inherit read_g3_gaze references
+#'
 #' @examples
 #' gaze <- g3_add_frame(read_g3_gaze(g3_example()))
 #' gaze |>
@@ -333,12 +333,8 @@ recording_starts <- function(recordings) {
 #' @export
 g3_add_frame <- function(x, fps = 25, start = 0) {
   check_df(x, "time", "x")
-  if (!is_number(fps) || !is.finite(fps) || fps <= 0) {
-    stop("`fps` must be a single positive number.", call. = FALSE)
-  }
-  if (!is_number(start) || !is.finite(start)) {
-    stop("`start` must be a single number of seconds.", call. = FALSE)
-  }
+  check_number(fps, "fps", above = 0)
+  check_number(start, "start", unit = "seconds")
   x |>
     drop_groups() |>
     dplyr::mutate(frame = video_frame(time, fps, start), .after = time) |>
@@ -363,17 +359,19 @@ video_frame <- function(time, fps, start) {
 #' labelled with its start time. Samples without a time are left out. Rows
 #' are grouped by the `recording`, `epoch` and `eye` columns where these
 #' exist, so the function works on the output of [read_g3_gaze()],
-#' [g3_add_syncport()], [g3_epochs()] and [g3_pupil_long()]. Columns named
-#' in `by` are added to these groups, and so are the groups of a grouped
-#' tibble.
+#' [read_g3_imu()], [g3_add_syncport()], [g3_epochs()] and
+#' [g3_pupil_long()]. Columns named in `by` are added to these groups, and so
+#' are the groups of a grouped tibble.
 #'
-#' @param x Gaze data from [read_g3_gaze()], epochs from [g3_epochs()] or
-#'   long pupil data from [g3_pupil_long()].
+#' @param x Gaze data from [read_g3_gaze()], epochs from [g3_epochs()],
+#'   long pupil data from [g3_pupil_long()] or IMU data from [read_g3_imu()].
 #' @param bin Bin width in seconds.
 #' @param min_valid Proportion of samples in a bin that must have a value.
 #'   A numeric column is `NA` in bins where fewer of its samples are
 #'   available, so that bins mostly lost to a blink do not get a value from
-#'   the few samples left.
+#'   the few samples left. It does not apply to IMU data, where each sensor
+#'   writes its own lines, so a missing value only means that the sensor was
+#'   not sampled at that time.
 #' @param by Names of further columns to group by, such as a participant or
 #'   condition column. They are kept in the result, so none can be called
 #'   `samples`.
@@ -399,11 +397,10 @@ video_frame <- function(time, fps, start) {
 #' @export
 g3_downsample <- function(x, bin = 0.1, min_valid = 0.5, by = NULL) {
   check_df(x, "time", "x")
-  if (!is_number(bin) || !is.finite(bin) || bin <= 0) {
-    stop("`bin` must be a single positive number of seconds.", call. = FALSE)
-  }
-  if (!is_number(min_valid) || min_valid < 0 || min_valid > 1) {
-    stop("`min_valid` must be a single number between 0 and 1.", call. = FALSE)
+  check_number(bin, "bin", above = 0, unit = "seconds")
+  check_number(min_valid, "min_valid", from = 0, to = 1)
+  if (is_imu(x)) {
+    min_valid <- 0
   }
   tcol <- if ("epoch_time" %in% names(x)) "epoch_time" else "time"
   groups <- analysis_groups(x, by, c("recording", "epoch", "eye"), tcol, "samples")

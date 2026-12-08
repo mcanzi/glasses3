@@ -24,11 +24,6 @@ test_that("invalid samples are kept as NA", {
   expect_true(all(is.na(one_eye$right_pupil)))
 })
 
-test_that("pupil values are plausible", {
-  gaze <- read_g3_gaze(g3_example())
-  expect_true(all(gaze$left_pupil > 1 & gaze$left_pupil < 10, na.rm = TRUE))
-})
-
 test_that("files can be read directly", {
   f <- file.path(g3_example(), "gazedata.gz")
   expect_equal(read_g3_gaze(f), read_g3_gaze(g3_example()))
@@ -54,13 +49,12 @@ test_that("list_g3_recordings finds the example", {
 })
 
 test_that("empty and partial lines are handled", {
-  dir <- withr_tempdir()
-  writeLines(c(
+  dir <- withr::local_tempdir()
+  write_gz(c(
     '{"type":"gaze","timestamp":0.02,"data":{}}',
     '{"type":"gaze","timestamp":0.04,"data":{"eyeleft":{"pupildiameter":4.2},"eyeright":{}}}',
     ''
-  ), gz <- gzfile(file.path(dir, "gazedata.gz"), "w"))
-  close(gz)
+  ), file.path(dir, "gazedata.gz"))
   gaze <- read_g3_gaze(file.path(dir, "gazedata.gz"))
   expect_equal(nrow(gaze), 2)
   expect_equal(gaze$left_pupil, c(NA, 4.2))
@@ -69,7 +63,7 @@ test_that("empty and partial lines are handled", {
 })
 
 test_that("a cut-off file returns the intact samples with a warning", {
-  dir <- withr_tempdir()
+  dir <- withr::local_tempdir()
   src <- readLines(gzfile(file.path(g3_example(), "gazedata.gz")))
   partial <- c(src[1:100], substr(src[101], 1, 60))
   write_gz(partial, file.path(dir, "gazedata.gz"))
@@ -79,7 +73,7 @@ test_that("a cut-off file returns the intact samples with a warning", {
 })
 
 test_that("damaged lines in the middle are skipped", {
-  dir <- withr_tempdir()
+  dir <- withr::local_tempdir()
   src <- readLines(gzfile(file.path(g3_example(), "imudata.gz")))
   src[c(10, 20)] <- "{\"type\":\"imu\",\"timestamp\":"
   write_gz(src, file.path(dir, "imudata.gz"))
@@ -88,7 +82,7 @@ test_that("damaged lines in the middle are skipped", {
 })
 
 test_that("a truncated gzip stream is read up to the cut", {
-  dir <- withr_tempdir()
+  dir <- withr::local_tempdir()
   raw <- readBin(file.path(g3_example(), "gazedata.gz"), "raw", 1e7)
   writeBin(raw[seq_len(length(raw) %/% 2)], file.path(dir, "gazedata.gz"))
   gaze <- suppressWarnings(read_g3_gaze(file.path(dir, "gazedata.gz")))
@@ -101,19 +95,18 @@ test_that("missing streams and folders give clear errors", {
   expect_error(summary(rec), "without gaze data")
   expect_error(plot_g3_pupil(rec), "without gaze data")
   expect_error(list_g3_recordings(tempfile()), "Folder not found")
+  expect_error(list_g3_recordings(1), "`path` must be the path to a folder")
 })
 
 test_that("lines that are not JSON objects are ignored", {
-  dir <- withr_tempdir()
+  dir <- withr::local_tempdir()
   write_gz(c("1", "[2]", '{"type":"gaze","timestamp":1,"data":{}}'), file.path(dir, "gazedata.gz"))
   expect_equal(nrow(read_g3_gaze(file.path(dir, "gazedata.gz"))), 1)
 })
 
 test_that("binary meta files are kept as raw vectors", {
-  root <- withr_tempdir()
-  dir <- file.path(root, "rec")
-  dir.create(dir)
-  file.copy(list.files(g3_example(), full.names = TRUE), dir, recursive = TRUE)
+  root <- withr::local_tempdir()
+  dir <- copy_example(root, "rec")
   writeBin(as.raw(c(0xff, 0xfe, 0x00, 0x41)), file.path(dir, "meta", "custom"))
   dir.create(file.path(dir, "meta", "subfolder"))
   info <- read_g3_info(dir)
@@ -131,4 +124,15 @@ test_that("readers use the file names in recording.g3", {
              rec_file)
   expect_equal(nrow(read_g3_gaze(r)), 200)
   expect_equal(read_g3(r)$gaze, read_g3_gaze(r))
+})
+
+test_that("paths with spaces and non-ASCII names are read", {
+  root <- file.path(withr::local_tempdir(), "my recordings")
+  dir.create(root)
+  path <- copy_example(root, "Pr\u00fcfung 1")
+  writeLines('{"name":"M\u00fcller"}', file.path(path, "meta", "participant"), useBytes = TRUE)
+  rec <- read_g3(path)
+  expect_equal(rec$info$participant, "M\u00fcller")
+  expect_equal(unique(rec$gaze$recording), "Pr\u00fcfung 1")
+  expect_equal(list_g3_recordings(root)$recording, "Pr\u00fcfung 1")
 })

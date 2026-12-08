@@ -13,8 +13,22 @@
   without a further warning.
 * `summary()` of a recording without samples gives `NA` instead of `NaN` as the
   proportions of valid samples.
-  Printing a recording with an unknown time zone shows the start time in UTC
+* Printing a recording with an unknown time zone shows the start time in UTC
   without a warning.
+* `read_g3()`, `read_g3_info()` and `list_g3_recordings()` say so when `path`
+  is a ZIP archive, as the readers already did for data files.
+  `list_g3_recordings()` checks `path` like `read_g3()`.
+* `g3_downsample()` keeps the magnetometer of IMU data. `min_valid` no longer
+  applies to IMU data, where each sensor writes its own lines; it made every
+  magnetometer value `NA`.
+* `before`, `after` and `smooth` must be finite, like the other numeric
+  arguments.
+* `summary()` of a recording with one sample gives a largest gap of 0, as
+  `g3_quality()` does. Messages and printouts use the singular for one line,
+  sample or recording.
+* The help pages cite the Tobii Pro Glasses 3 Developer Guide with its
+  address. `?g3_add_frame` now says that the guide puts the first frame of the
+  scene video at time 0.
 * The README and `?read_g3_gaze` say that 100 Hz data have only been tested
   with simulated recordings.
 

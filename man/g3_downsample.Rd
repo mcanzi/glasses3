@@ -7,15 +7,17 @@
 g3_downsample(x, bin = 0.1, min_valid = 0.5, by = NULL)
 }
 \arguments{
-\item{x}{Gaze data from \code{\link[=read_g3_gaze]{read_g3_gaze()}}, epochs from \code{\link[=g3_epochs]{g3_epochs()}} or
-long pupil data from \code{\link[=g3_pupil_long]{g3_pupil_long()}}.}
+\item{x}{Gaze data from \code{\link[=read_g3_gaze]{read_g3_gaze()}}, epochs from \code{\link[=g3_epochs]{g3_epochs()}},
+long pupil data from \code{\link[=g3_pupil_long]{g3_pupil_long()}} or IMU data from \code{\link[=read_g3_imu]{read_g3_imu()}}.}
 
 \item{bin}{Bin width in seconds.}
 
 \item{min_valid}{Proportion of samples in a bin that must have a value.
 A numeric column is \code{NA} in bins where fewer of its samples are
 available, so that bins mostly lost to a blink do not get a value from
-the few samples left.}
+the few samples left. It does not apply to IMU data, where each sensor
+writes its own lines, so a missing value only means that the sensor was
+not sampled at that time.}
 
 \item{by}{Names of further columns to group by, such as a participant or
 condition column. They are kept in the result, so none can be called
@@ -41,9 +43,9 @@ Bins are counted from time 0, or from the onset for epochs from
 labelled with its start time. Samples without a time are left out. Rows
 are grouped by the \code{recording}, \code{epoch} and \code{eye} columns where these
 exist, so the function works on the output of \code{\link[=read_g3_gaze]{read_g3_gaze()}},
-\code{\link[=g3_add_syncport]{g3_add_syncport()}}, \code{\link[=g3_epochs]{g3_epochs()}} and \code{\link[=g3_pupil_long]{g3_pupil_long()}}. Columns named
-in \code{by} are added to these groups, and so are the groups of a grouped
-tibble.
+\code{\link[=read_g3_imu]{read_g3_imu()}}, \code{\link[=g3_add_syncport]{g3_add_syncport()}}, \code{\link[=g3_epochs]{g3_epochs()}} and
+\code{\link[=g3_pupil_long]{g3_pupil_long()}}. Columns named in \code{by} are added to these groups, and so
+are the groups of a grouped tibble.
 }
 \examples{
 gaze <- read_g3_gaze(g3_example())
