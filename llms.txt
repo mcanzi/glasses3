@@ -48,8 +48,8 @@ plot_g3_pupil(epochs)
 
 trials <- data.frame(onset = c(2, 12, 22), condition = c("a", "b", "a"))
 trial_epochs <- g3_epochs(rec$gaze, trials, before = 0.5, after = 5)
-pupil <- g3_pupil_long(epochs)
-binned <- g3_downsample(pupil, bin = 0.1)
+pupil <- g3_pupil_long(trial_epochs)
+binned <- g3_downsample(pupil, bin = 0.1, by = "condition")
 
 gaze <- g3_gaze_angles(rec$gaze)
 gaze <- g3_gaze_velocity(gaze)

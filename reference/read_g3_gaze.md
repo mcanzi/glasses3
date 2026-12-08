@@ -18,8 +18,8 @@ read_g3_gaze(path)
 
 - path:
 
-  Path to a recording folder or directly to a `gazedata.gz` file.
-  Several paths, or the output of
+  Path to a recording folder or directly to its data file. Several
+  paths, or the output of
   [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md),
   read several recordings into one tibble.
 
@@ -71,6 +71,11 @@ The glasses record gaze at 50 or 100 Hz, in the same file format. The
 rate is not stored in the recording, so functions that need it work it
 out from the timestamps. The package was checked with real recordings at
 50 Hz, and with simulated ones at 100 Hz.
+
+## References
+
+Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+<https://go.tobii.com/tobii-pro-glasses-3-developer-guide>
 
 ## Examples
 

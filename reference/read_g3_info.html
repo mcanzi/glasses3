@@ -53,18 +53,43 @@
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list of class <code>g3_info</code> with these elements:</p><ul><li><p><code>name</code> and <code>uuid</code> of the recording</p></li>
-<li><p><code>created</code>, the start time (POSIXct, UTC), and <code>timezone</code></p></li>
-<li><p><code>duration</code> in seconds</p></li>
-<li><p><code>gaze_samples</code> and <code>gaze_valid_samples</code>, as counted by the glasses</p></li>
-<li><p><code>participant</code>, as entered when recording</p></li>
-<li><p><code>firmware</code> version</p></li>
-<li><p><code>recording_unit</code> and <code>head_unit</code> serial numbers</p></li>
-<li><p><code>files</code>, the names of the data files</p></li>
-<li><p><code>scene_camera</code>, the camera calibration</p></li>
-<li><p><code>meta</code>, all files in the <code>meta</code> folder as character strings, or as
-raw vectors for files that are not UTF-8 text</p></li>
-</ul></div>
+    <p>A list of class <code>g3_info</code> with these elements:</p><dl><dt>name, uuid</dt>
+<dd><p>Name and identifier of the recording.</p></dd>
+
+<dt>created</dt>
+<dd><p>Start time (POSIXct, UTC).</p></dd>
+
+<dt>timezone</dt>
+<dd><p>Time zone of the glasses.</p></dd>
+
+<dt>duration</dt>
+<dd><p>Duration in seconds.</p></dd>
+
+<dt>gaze_samples, gaze_valid_samples</dt>
+<dd><p>Number of gaze samples and of
+valid ones, as counted by the glasses.</p></dd>
+
+<dt>participant</dt>
+<dd><p>Participant, as entered when recording.</p></dd>
+
+<dt>firmware</dt>
+<dd><p>Firmware version.</p></dd>
+
+<dt>recording_unit, head_unit</dt>
+<dd><p>Serial numbers.</p></dd>
+
+<dt>files</dt>
+<dd><p>Names of the data files and of the scene video.</p></dd>
+
+<dt>scene_camera</dt>
+<dd><p>Calibration of the scene camera.</p></dd>
+
+<dt>meta</dt>
+<dd><p>All files in the <code>meta</code> folder as character strings, or as
+raw vectors for files that are not UTF-8 text.</p></dd>
+
+
+</dl></div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>

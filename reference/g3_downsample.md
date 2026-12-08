@@ -18,9 +18,11 @@ g3_downsample(x, bin = 0.1, min_valid = 0.5, by = NULL)
   Gaze data from
   [`read_g3_gaze()`](https://mcanzi.de/glasses3/reference/read_g3_gaze.md),
   epochs from
-  [`g3_epochs()`](https://mcanzi.de/glasses3/reference/g3_epochs.md) or
+  [`g3_epochs()`](https://mcanzi.de/glasses3/reference/g3_epochs.md),
   long pupil data from
-  [`g3_pupil_long()`](https://mcanzi.de/glasses3/reference/g3_pupil_long.md).
+  [`g3_pupil_long()`](https://mcanzi.de/glasses3/reference/g3_pupil_long.md)
+  or IMU data from
+  [`read_g3_imu()`](https://mcanzi.de/glasses3/reference/read_g3_imu.md).
 
 - bin:
 
@@ -31,7 +33,9 @@ g3_downsample(x, bin = 0.1, min_valid = 0.5, by = NULL)
   Proportion of samples in a bin that must have a value. A numeric
   column is `NA` in bins where fewer of its samples are available, so
   that bins mostly lost to a blink do not get a value from the few
-  samples left.
+  samples left. It does not apply to IMU data, where each sensor writes
+  its own lines, so a missing value only means that the sensor was not
+  sampled at that time.
 
 - by:
 
@@ -57,6 +61,7 @@ start time. Samples without a time are left out. Rows are grouped by the
 `recording`, `epoch` and `eye` columns where these exist, so the
 function works on the output of
 [`read_g3_gaze()`](https://mcanzi.de/glasses3/reference/read_g3_gaze.md),
+[`read_g3_imu()`](https://mcanzi.de/glasses3/reference/read_g3_imu.md),
 [`g3_add_syncport()`](https://mcanzi.de/glasses3/reference/g3_add_syncport.md),
 [`g3_epochs()`](https://mcanzi.de/glasses3/reference/g3_epochs.md) and
 [`g3_pupil_long()`](https://mcanzi.de/glasses3/reference/g3_pupil_long.md).

@@ -39,11 +39,15 @@ g3_add_frame(x, fps = 25, start = 0)
 
 The Tobii Pro Glasses 3 Developer Guide gives the scene video as 25
 frames per second, and states that all data streams are timestamped by
-the same clock. Frame `k` is taken to start at `start + k / fps` seconds
-since the start of the recording. The guide does not say when the first
-frame is taken, so `start` defaults to 0. Check the alignment against an
-event visible in the video, such as a light switched on by a sync port
-pulse, and set `start` if needed.
+the same clock and that time 0 is the first frame of the scene video.
+Frame `k` is taken to start at `start + k / fps` seconds since the start
+of the recording. If an event visible in the video, such as a light
+switched on by a sync port pulse, shows another offset, set `start`.
+
+## References
+
+Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+<https://go.tobii.com/tobii-pro-glasses-3-developer-guide>
 
 ## Examples
 

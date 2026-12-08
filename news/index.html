@@ -44,7 +44,17 @@
 <code><a href="../reference/g3_syncport.html">g3_syncport()</a></code>, <code><a href="../reference/plot_g3_pupil.html">plot_g3_pupil()</a></code> and <code><a href="../reference/plot_g3_gaze.html">plot_g3_gaze()</a></code> give a clear error for input that is not a data frame.</li>
 <li>A <code>recording.g3</code> that is not UTF-8 gives only the error for damaged files, without a further warning.</li>
 <li>
-<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> of a recording without samples gives <code>NA</code> instead of <code>NaN</code> as the proportions of valid samples. Printing a recording with an unknown time zone shows the start time in UTC without a warning.</li>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> of a recording without samples gives <code>NA</code> instead of <code>NaN</code> as the proportions of valid samples.</li>
+<li>Printing a recording with an unknown time zone shows the start time in UTC without a warning.</li>
+<li>
+<code><a href="../reference/read_g3.html">read_g3()</a></code>, <code><a href="../reference/read_g3_info.html">read_g3_info()</a></code> and <code><a href="../reference/list_g3_recordings.html">list_g3_recordings()</a></code> say so when <code>path</code> is a ZIP archive, as the readers already did for data files. <code><a href="../reference/list_g3_recordings.html">list_g3_recordings()</a></code> checks <code>path</code> like <code><a href="../reference/read_g3.html">read_g3()</a></code>.</li>
+<li>
+<code><a href="../reference/g3_downsample.html">g3_downsample()</a></code> keeps the magnetometer of IMU data. <code>min_valid</code> no longer applies to IMU data, where each sensor writes its own lines; it made every magnetometer value <code>NA</code>.</li>
+<li>
+<code>before</code>, <code>after</code> and <code>smooth</code> must be finite, like the other numeric arguments.</li>
+<li>
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> of a recording with one sample gives a largest gap of 0, as <code><a href="../reference/g3_quality.html">g3_quality()</a></code> does. Messages and printouts use the singular for one line, sample or recording.</li>
+<li>The help pages cite the Tobii Pro Glasses 3 Developer Guide with its address. <code><a href="../reference/g3_add_frame.html">?g3_add_frame</a></code> now says that the guide puts the first frame of the scene video at time 0.</li>
 <li>The README and <code><a href="../reference/read_g3_gaze.html">?read_g3_gaze</a></code> say that 100 Hz data have only been tested with simulated recordings.</li>
 </ul></div>
     <div class="section level2">

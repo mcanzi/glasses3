@@ -133,9 +133,9 @@ g3_syncport(rec$events, direction = "out")
 
 [`g3_add_syncport()`](https://mcanzi.de/glasses3/reference/g3_add_syncport.md)
 keeps every sample and adds the sync port state, the number of the most
-recent pulse and the time since its onset. This suits models of the
-whole recording, where cutting epochs would drop the samples between
-pulses.
+recent pulse and the time since its onset. Keeping every sample suits
+models of the whole recording, where cutting epochs would drop the
+samples between pulses.
 
 ``` r
 
@@ -371,9 +371,9 @@ The scene camera films at 25 frames per second.
 [`g3_add_frame()`](https://mcanzi.de/glasses3/reference/g3_add_frame.md)
 adds the number of the video frame shown at each sample, counted from 0,
 so that codes made frame by frame from the video, such as areas of
-interest, can be joined to the samples. The first frame is taken to
-start with the recording. If an event visible in the video shows
-otherwise, set `start` to the time of the first frame.
+interest, can be joined to the samples. The Tobii Pro Glasses 3
+Developer Guide puts the first frame at time 0. If an event visible in
+the video shows otherwise, set `start` to the time of the first frame.
 
 ``` r
 
@@ -399,16 +399,19 @@ intact samples and give a warning that names the skipped lines. A file
 whose compressed data are damaged cannot be read and gives an error.
 [`g3_fill_gaps()`](https://mcanzi.de/glasses3/reference/g3_fill_gaps.md)
 then inserts empty rows where samples are missing, so the time series is
-evenly spaced again before preprocessing.
+evenly spaced again before preprocessing. Here ten samples are removed
+from the example and put back as empty rows.
 
 ``` r
 
-filled <- g3_fill_gaps(rec$gaze)
+gappy <- slice(rec$gaze, -(100:109))
+filled <- g3_fill_gaps(gappy)
 count(filled, inserted)
-#> # A tibble: 1 × 2
+#> # A tibble: 2 × 2
 #>   inserted     n
 #>   <lgl>    <int>
-#> 1 FALSE     1497
+#> 1 FALSE     1487
+#> 2 TRUE        10
 ```
 
 ## IMU data

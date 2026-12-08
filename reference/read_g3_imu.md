@@ -15,8 +15,8 @@ read_g3_imu(path)
 
 - path:
 
-  Path to a recording folder or directly to an `imudata.gz` file.
-  Several paths, or the output of
+  Path to a recording folder or directly to its data file. Several
+  paths, or the output of
   [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md),
   read several recordings into one tibble.
 
@@ -29,6 +29,11 @@ A tibble with columns `recording` (see
 `mag_x`, `mag_y`, `mag_z` (magnetometer). Following the Tobii Pro
 Glasses 3 Developer Guide, acceleration is in metres per second squared,
 rotation in degrees per second and the magnetic field in microtesla.
+
+## References
+
+Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+<https://go.tobii.com/tobii-pro-glasses-3-developer-guide>
 
 ## Examples
 

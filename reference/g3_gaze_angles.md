@@ -43,6 +43,11 @@ system centred on the scene camera, where x points to the wearer's left,
 y up and z forward (Tobii Pro Glasses 3 Developer Guide). Angles are
 relative to the z axis, so (0, 0) is straight ahead of the glasses.
 
+## References
+
+Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+<https://go.tobii.com/tobii-pro-glasses-3-developer-guide>
+
 ## Examples
 
 ``` r

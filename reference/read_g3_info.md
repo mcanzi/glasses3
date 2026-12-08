@@ -18,26 +18,50 @@ read_g3_info(path)
 
 A list of class `g3_info` with these elements:
 
-- `name` and `uuid` of the recording
+- name, uuid:
 
-- `created`, the start time (POSIXct, UTC), and `timezone`
+  Name and identifier of the recording.
 
-- `duration` in seconds
+- created:
 
-- `gaze_samples` and `gaze_valid_samples`, as counted by the glasses
+  Start time (POSIXct, UTC).
 
-- `participant`, as entered when recording
+- timezone:
 
-- `firmware` version
+  Time zone of the glasses.
 
-- `recording_unit` and `head_unit` serial numbers
+- duration:
 
-- `files`, the names of the data files
+  Duration in seconds.
 
-- `scene_camera`, the camera calibration
+- gaze_samples, gaze_valid_samples:
 
-- `meta`, all files in the `meta` folder as character strings, or as raw
-  vectors for files that are not UTF-8 text
+  Number of gaze samples and of valid ones, as counted by the glasses.
+
+- participant:
+
+  Participant, as entered when recording.
+
+- firmware:
+
+  Firmware version.
+
+- recording_unit, head_unit:
+
+  Serial numbers.
+
+- files:
+
+  Names of the data files and of the scene video.
+
+- scene_camera:
+
+  Calibration of the scene camera.
+
+- meta:
+
+  All files in the `meta` folder as character strings, or as raw vectors
+  for files that are not UTF-8 text.
 
 ## Examples
 

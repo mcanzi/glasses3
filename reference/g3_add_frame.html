@@ -79,11 +79,15 @@ same groups.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The Tobii Pro Glasses 3 Developer Guide gives the scene video as 25
 frames per second, and states that all data streams are timestamped by
-the same clock. Frame <code>k</code> is taken to start at <code>start + k / fps</code> seconds
-since the start of the recording. The guide does not say when the first
-frame is taken, so <code>start</code> defaults to 0. Check the alignment against an
-event visible in the video, such as a light switched on by a sync port
-pulse, and set <code>start</code> if needed.</p>
+the same clock and that time 0 is the first frame of the scene video.
+Frame <code>k</code> is taken to start at <code>start + k / fps</code> seconds since the start
+of the recording. If an event visible in the video, such as a light
+switched on by a sync port pulse, shows another offset, set <code>start</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
+    <p>Tobii AB (2023). Tobii Pro Glasses 3 Developer Guide, version 1.7.
+<a href="https://go.tobii.com/tobii-pro-glasses-3-developer-guide" class="external-link">https://go.tobii.com/tobii-pro-glasses-3-developer-guide</a></p>
     </div>
 
     <div class="section level2">

@@ -14,8 +14,8 @@ read_g3_events(path)
 
 - path:
 
-  Path to a recording folder or directly to an `eventdata.gz` file.
-  Several paths, or the output of
+  Path to a recording folder or directly to its data file. Several
+  paths, or the output of
   [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md),
   read several recordings into one tibble.
 

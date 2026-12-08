@@ -24,8 +24,34 @@
   files, without a further warning.
 - [`summary()`](https://rdrr.io/r/base/summary.html) of a recording
   without samples gives `NA` instead of `NaN` as the proportions of
-  valid samples. Printing a recording with an unknown time zone shows
-  the start time in UTC without a warning.
+  valid samples.
+- Printing a recording with an unknown time zone shows the start time in
+  UTC without a warning.
+- [`read_g3()`](https://mcanzi.de/glasses3/reference/read_g3.md),
+  [`read_g3_info()`](https://mcanzi.de/glasses3/reference/read_g3_info.md)
+  and
+  [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md)
+  say so when `path` is a ZIP archive, as the readers already did for
+  data files.
+  [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md)
+  checks `path` like
+  [`read_g3()`](https://mcanzi.de/glasses3/reference/read_g3.md).
+- [`g3_downsample()`](https://mcanzi.de/glasses3/reference/g3_downsample.md)
+  keeps the magnetometer of IMU data. `min_valid` no longer applies to
+  IMU data, where each sensor writes its own lines; it made every
+  magnetometer value `NA`.
+- `before`, `after` and `smooth` must be finite, like the other numeric
+  arguments.
+- [`summary()`](https://rdrr.io/r/base/summary.html) of a recording with
+  one sample gives a largest gap of 0, as
+  [`g3_quality()`](https://mcanzi.de/glasses3/reference/g3_quality.md)
+  does. Messages and printouts use the singular for one line, sample or
+  recording.
+- The help pages cite the Tobii Pro Glasses 3 Developer Guide with its
+  address.
+  [`?g3_add_frame`](https://mcanzi.de/glasses3/reference/g3_add_frame.md)
+  now says that the guide puts the first frame of the scene video at
+  time 0.
 - The README and
   [`?read_g3_gaze`](https://mcanzi.de/glasses3/reference/read_g3_gaze.md)
   say that 100 Hz data have only been tested with simulated recordings.
