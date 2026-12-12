@@ -12,12 +12,13 @@ list_g3_recordings(path, recursive = TRUE)
 \item{recursive}{Search subfolders.}
 }
 \value{
-A tibble with one row per recording: \code{recording} (the folder
-name, as used in the \code{recording} column by the readers), \code{path}, \code{name},
-\code{participant}, \code{created} and \code{duration}. A recording whose
-\code{recording.g3} cannot be read is listed with \code{NA} metadata and a
-warning. Pass it to \code{\link[=read_g3_gaze]{read_g3_gaze()}},
-\code{\link[=read_g3_imu]{read_g3_imu()}} or \code{\link[=read_g3_events]{read_g3_events()}} to read all recordings at once.
+A tibble with one row per recording, sorted by start time:
+\code{recording} (the folder name, or the full path if two folders have the
+same name), \code{path}, \code{name}, \code{participant}, \code{created} and \code{duration}. A
+recording whose \code{recording.g3} cannot be read is listed with \code{NA}
+metadata and a warning. Pass the tibble, or some of its rows, to
+\code{\link[=read_g3_gaze]{read_g3_gaze()}}, \code{\link[=read_g3_imu]{read_g3_imu()}} or \code{\link[=read_g3_events]{read_g3_events()}} to read the
+recordings. They use its \code{recording} column as the names.
 }
 \description{
 Searches a folder, such as the root of the Glasses 3 SD card, for

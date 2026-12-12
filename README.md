@@ -14,12 +14,6 @@ Install glasses3 from CRAN:
 install.packages("glasses3")
 ```
 
-The development version is on R-universe:
-
-```r
-install.packages("glasses3", repos = c("https://mcanzi.r-universe.dev", "https://cloud.r-project.org"))
-```
-
 ## Usage
 
 ```r
@@ -54,7 +48,7 @@ The package comes with a simulated 30-second <span class="hl">example recording<
 
 ### Several recordings
 
-`list_g3_recordings()` finds every recording on an SD card or in any other folder. Pass its output to a reader and you get one tibble for all of them, with a <span class="hl">`recording` column</span> naming the folder each row comes from. The sync port functions match each recording to its own pulses, and the plots get one panel per recording.
+`list_g3_recordings()` finds every recording on an SD card or in any other folder. Pass its output to a reader and you get one tibble for all of them, with a <span class="hl">`recording` column</span> naming the recording each row comes from. The sync port functions match each recording to its own pulses, and the plots get one panel per recording.
 
 ```r
 recordings <- list_g3_recordings("path/to/sdcard")

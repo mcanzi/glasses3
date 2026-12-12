@@ -29,6 +29,18 @@ test_that("files can be read directly", {
   expect_equal(read_g3_gaze(f), read_g3_gaze(g3_example()))
 })
 
+test_that("lines out of order are sorted by time", {
+  file <- file.path(withr::local_tempdir(), "gazedata.gz")
+  readLines(file.path(g3_example(), "gazedata.gz")) |> rev() |> write_gz(file)
+  expect_equal(read_g3_gaze(file)[-1], read_g3_gaze(g3_example())[-1])
+})
+
+test_that("a participant that is not JSON is kept as text", {
+  path <- copy_example(withr::local_tempdir(), "rec")
+  writeLines("P07", file.path(path, "meta", "participant"))
+  expect_equal(read_g3_info(path)$participant, "P07")
+})
+
 test_that("info is parsed", {
   info <- read_g3_info(g3_example())
   expect_s3_class(info, "g3_info")
@@ -48,6 +60,13 @@ test_that("list_g3_recordings finds the example", {
   expect_equal(normalizePath(recs$path), normalizePath(g3_example()))
 })
 
+test_that("recordings are listed by start time", {
+  root <- two_recordings()
+  file <- file.path(root, "rec_b", "recording.g3")
+  writeLines(sub("2025-01-01", "2024-01-01", readLines(file)), file)
+  expect_equal(list_g3_recordings(root)$recording, c("rec_b", "rec_a"))
+})
+
 test_that("empty and partial lines are handled", {
   dir <- withr::local_tempdir()
   write_gz(c(
@@ -64,7 +83,7 @@ test_that("empty and partial lines are handled", {
 
 test_that("a cut-off file returns the intact samples with a warning", {
   dir <- withr::local_tempdir()
-  src <- readLines(gzfile(file.path(g3_example(), "gazedata.gz")))
+  src <- readLines(file.path(g3_example(), "gazedata.gz"))
   partial <- c(src[1:100], substr(src[101], 1, 60))
   write_gz(partial, file.path(dir, "gazedata.gz"))
   expect_warning(gaze <- read_g3_gaze(file.path(dir, "gazedata.gz")), "skipped 1 damaged line")
@@ -74,7 +93,7 @@ test_that("a cut-off file returns the intact samples with a warning", {
 
 test_that("damaged lines in the middle are skipped", {
   dir <- withr::local_tempdir()
-  src <- readLines(gzfile(file.path(g3_example(), "imudata.gz")))
+  src <- readLines(file.path(g3_example(), "imudata.gz"))
   src[c(10, 20)] <- "{\"type\":\"imu\",\"timestamp\":"
   write_gz(src, file.path(dir, "imudata.gz"))
   expect_warning(imu <- read_g3_imu(file.path(dir, "imudata.gz")), "skipped 2 damaged lines")
@@ -126,13 +145,30 @@ test_that("readers use the file names in recording.g3", {
   expect_equal(read_g3(r)$gaze, read_g3_gaze(r))
 })
 
-test_that("paths with spaces and non-ASCII names are read", {
-  root <- file.path(withr::local_tempdir(), "my recordings")
-  dir.create(root)
-  path <- copy_example(root, "Pr\u00fcfung 1")
+test_that("text in the files is read as UTF-8 in any locale", {
+  root <- withr::local_tempdir()
+  path <- copy_example(root, "my recording")
   writeLines('{"name":"M\u00fcller"}', file.path(path, "meta", "participant"), useBytes = TRUE)
+  con <- gzfile(file.path(path, "eventdata.gz"), "wb")
+  event <- enc2utf8('{"type":"event","timestamp":1,"data":{"tag":"caf\u00e9"}}\n')
+  writeBin(charToRaw(event), con)
+  close(con)
   rec <- read_g3(path)
   expect_equal(rec$info$participant, "M\u00fcller")
-  expect_equal(unique(rec$gaze$recording), "Pr\u00fcfung 1")
+  expect_equal(g3_api_events(rec$events)$tag, "caf\u00e9")
+  expect_equal(unique(rec$gaze$recording), "my recording")
+})
+
+test_that("folders with non-ASCII names are read", {
+  skip_if_not(l10n_info()[["UTF-8"]])
+  root <- withr::local_tempdir()
+  path <- copy_example(root, "Pr\u00fcfung 1")
+  expect_equal(unique(read_g3_gaze(path)$recording), "Pr\u00fcfung 1")
   expect_equal(list_g3_recordings(root)$recording, "Pr\u00fcfung 1")
+})
+
+test_that("a path ending in a slash is read", {
+  path <- paste0(g3_example(), "/")
+  expect_equal(read_g3(path)$gaze, read_g3_gaze(g3_example()))
+  expect_equal(nrow(list_g3_recordings(path)), 1)
 })

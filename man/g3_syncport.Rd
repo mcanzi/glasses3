@@ -11,7 +11,7 @@ g3_syncport(events, direction = c("in", "out"))
 
 \item{direction}{\code{"in"} for the signal received from external equipment,
 such as stimulus onsets sent by a stimulus computer, or \code{"out"} for the
-signal sent by the glasses.}
+signal the glasses send by themselves during every recording.}
 }
 \value{
 A tibble with columns \code{recording} (if \code{events} has one), \code{pulse}

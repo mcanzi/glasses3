@@ -13,6 +13,13 @@ fake_events <- function(times, values, direction = "in") {
              value = values, data = "{}")
 }
 
+expect_draws <- function(plot) {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  expect_s3_class(plot, "ggplot")
+  expect_no_warning(ggplot2::ggplotGrob(plot))
+}
+
 synthetic_gaps <- function(n) {
   missing <- seq_len(n) %% 37L == 0L
   list(missing = missing, left_only = seq_len(n) %% 23L == 0L & !missing)

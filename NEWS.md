@@ -1,5 +1,25 @@
 # glasses3 0.3.1
 
+* Columns you added to the data can have any name. Names such as `id`,
+  `start`, `bin`, `n`, `p`, `from` and `to` used to be mistaken for values
+  inside `g3_epochs()`, `g3_add_syncport()`, `g3_fill_gaps()`,
+  `g3_add_frame()`, `g3_downsample()` and the plots, which gave errors or
+  wrong results. For example, `g3_fill_gaps()` wrote a participant `id` into
+  the `recording` column of the new rows.
+* The readers take the `recording` column from the output of
+  `list_g3_recordings()`. Reading some rows of the list now gives the same
+  names as reading all of them, also when folders share a name, and you can
+  change the names before reading.
+* The readers warn about a data file of 0 bytes or holding only zeros, as an
+  interrupted recording or copy can leave.
+* Text in the data files is read as UTF-8 in every locale.
+* `g3_downsample()` no longer drops bins that hold exactly the proportion in
+  `min_valid`, such as 7 of 25 samples with `min_valid = 0.28`.
+* `g3_syncport()` keeps the `recording` column when there are no events,
+  `g3_fill_gaps()` accepts epochs without rows, and `g3_add_clock_time()` no
+  longer warns about start times without a `recording` column.
+* `g3_fill_gaps()` is several times faster with many epochs.
+* `?read_g3_imu` says that the axes of IMU data changed with firmware 1.29.
 * The example recording is now simulated and replaces the recording of a real
   person. `?g3_example` describes the model.
 * `g3_quality()` and `g3_downsample()` give an error when a grouping column

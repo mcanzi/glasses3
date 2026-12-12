@@ -4,6 +4,7 @@ test_that("g3_syncport pairs onsets and offsets", {
   expect_equal(p$onset, c(1, 5, 9))
   expect_equal(p$offset, c(2, 6.5, NA))
   expect_equal(p$duration, c(1, 1.5, NA))
+  expect_equal(g3_syncport(ev[c(3, 1, 5, 2, 4), ]), p)
 })
 
 test_that("g3_syncport reads one direction, in by default, and ignores repeated values", {

@@ -40,7 +40,7 @@ read_g3_info <- function(path) {
   }
   participant <- meta_text(meta, "participant")
   if (!is.na(participant) && jsonlite::validate(participant)) {
-    p <- jsonlite::fromJSON(participant)
+    p <- jsonlite::parse_json(participant)
     if (is.list(p) && is.character(p[["name"]]) && length(p[["name"]]) == 1L) {
       participant <- stringr::str_trim(p[["name"]])
     }
@@ -106,12 +106,13 @@ meta_text <- function(meta, key) {
 #' @param path Folder to search.
 #' @param recursive Search subfolders.
 #'
-#' @return A tibble with one row per recording: `recording` (the folder
-#'   name, as used in the `recording` column by the readers), `path`, `name`,
-#'   `participant`, `created` and `duration`. A recording whose
-#'   `recording.g3` cannot be read is listed with `NA` metadata and a
-#'   warning. Pass it to [read_g3_gaze()],
-#'   [read_g3_imu()] or [read_g3_events()] to read all recordings at once.
+#' @return A tibble with one row per recording, sorted by start time:
+#'   `recording` (the folder name, or the full path if two folders have the
+#'   same name), `path`, `name`, `participant`, `created` and `duration`. A
+#'   recording whose `recording.g3` cannot be read is listed with `NA`
+#'   metadata and a warning. Pass the tibble, or some of its rows, to
+#'   [read_g3_gaze()], [read_g3_imu()] or [read_g3_events()] to read the
+#'   recordings. They use its `recording` column as the names.
 #'
 #' @examples
 #' recordings <- list_g3_recordings(dirname(g3_example()))
@@ -132,16 +133,15 @@ list_g3_recordings <- function(path, recursive = TRUE) {
     warning("Could not read recording.g3 in ", paste(damaged, collapse = ", "),
             ". These recordings are listed without metadata.", call. = FALSE)
   }
-  infos <- infos |>
-    purrr::map(\(i) i %||% list(name = NA_character_, participant = NA_character_,
-                                created = utc_time(NA), duration = NA_real_))
   tibble::tibble(
     recording = file.path(dirs, "recording.g3") |> recording_ids(),
     path = dirs,
-    name = infos |> purrr::map_chr(\(i) as.character(i$name)),
-    participant = infos |> purrr::map_chr(\(i) as.character(i$participant)),
-    created = infos |> purrr::map("created") |> purrr::list_c(ptype = utc_time()),
-    duration = infos |> purrr::map_dbl(\(i) as.numeric(i$duration))
+    name = infos |> purrr::map_chr("name", .default = NA),
+    participant = infos |> purrr::map_chr("participant", .default = NA),
+    created = infos |>
+      purrr::map("created", .default = utc_time(NA)) |>
+      purrr::list_c(ptype = utc_time()),
+    duration = infos |> purrr::map_dbl("duration", .default = NA)
   ) |>
     dplyr::arrange(created)
 }

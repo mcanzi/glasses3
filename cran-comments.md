@@ -19,6 +19,7 @@
   and the package help page state that the package is not affiliated with
   Tobii.
 * The file formats follow the manufacturer's Developer Guide, cited in the
-  Description. The package implements no published statistical method.
+  Description as Tobii AB (2023). The package implements no published
+  statistical method.
 * The example recording in inst/extdata is simulated and holds no data from a
   real person.

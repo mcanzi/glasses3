@@ -58,7 +58,6 @@ plot_g3_pupil <- function(x, events = NULL, eyes = c("left", "right"),
   to <- window[[2]]
   d <- x |>
     dplyr::filter(time >= from, time <= to) |>
-    dplyr::select(dplyr::any_of(c("recording", "time", "left_pupil", "right_pupil"))) |>
     g3_pupil_long() |>
     dplyr::filter(eye %in% eyes)
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$time, y = .data$pupil, colour = .data$eye))
@@ -102,7 +101,6 @@ plot_pupil_epochs <- function(x, eyes, from, to, smooth = NULL) {
   d <- x |>
     with_recording() |>
     dplyr::filter(epoch_time >= from, epoch_time <= to) |>
-    dplyr::select(recording, epoch, time, epoch_time, left_pupil, right_pupil) |>
     g3_pupil_long() |>
     dplyr::filter(eye %in% eyes) |>
     dplyr::mutate(trace = paste(recording, epoch, eye))
@@ -110,9 +108,7 @@ plot_pupil_epochs <- function(x, eyes, from, to, smooth = NULL) {
     d <- d |> dplyr::mutate(pupil = running_median(epoch_time, pupil, smooth), .by = trace)
   }
   step <- d |>
-    dplyr::distinct(trace, epoch_time) |>
-    dplyr::arrange(trace, epoch_time) |>
-    dplyr::mutate(step = epoch_time - dplyr::lag(epoch_time), .by = trace) |>
+    dplyr::summarise(step = 1 / sampling_rate(epoch_time), .by = trace) |>
     dplyr::pull(step) |>
     stats::median(na.rm = TRUE)
   if (is.na(step)) step <- 1
@@ -123,7 +119,6 @@ plot_pupil_epochs <- function(x, eyes, from, to, smooth = NULL) {
   n_epochs <- d |>
     dplyr::summarise(n = dplyr::n_distinct(epoch), .by = c(recording, eye)) |>
     dplyr::pull(n) |>
-    c(1L) |>
     max()
   alpha <- max(0.1, min(0.45, 3 / n_epochs))
   p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$epoch_time, y = .data$pupil,
@@ -152,11 +147,13 @@ plot_pupil_epochs <- function(x, eyes, from, to, smooth = NULL) {
 
 plot_input <- function(x, cols) {
   check_df(x, cols, "x")
-  x <- x |> drop_groups()
   if (sum(!is.na(x$time)) < 2L) {
     stop("`x` needs at least two samples with a time to plot.", call. = FALSE)
   }
-  x
+  x |>
+    drop_groups() |>
+    dplyr::select(dplyr::any_of(c("recording", "epoch", "epoch_time", cols))) |>
+    dplyr::arrange(time)
 }
 
 time_window <- function(time, from, to) {
@@ -173,30 +170,12 @@ time_window <- function(time, from, to) {
 }
 
 running_median <- function(time, y, width) {
-  o <- order(time)
-  time <- time[o]
-  y <- y[o]
-  lo <- findInterval(time - width / 2, time, left.open = TRUE) + 1L
-  size <- findInterval(time + width / 2, time) - lo + 1L
-  out <- seq_along(y) |>
-    split(cumsum(size) %/% 1e6) |>
-    purrr::map(\(i) window_medians(y, lo[i], size[i])) |>
-    unlist(use.names = FALSE)
-  out[o] <- out
-  out
-}
-
-window_medians <- function(y, lo, size) {
-  w <- max(size)
-  idx <- outer(lo, seq_len(w) - 1L, `+`)
-  idx[col(idx) > size] <- NA_integer_
-  v <- matrix(y[idx], ncol = w)
-  s <- matrix(v[order(row(v), v, method = "radix")], ncol = w, byrow = TRUE)
-  m <- rowSums(!is.na(v))
-  r <- seq_along(m)
-  med <- (s[cbind(r, pmax((m + 1L) %/% 2L, 1L))] + s[cbind(r, m %/% 2L + 1L)]) / 2
-  med[m == 0L | m * 2L < size] <- NA_real_
-  med
+  rows <- rows_between(time, time - width / 2, time + width / 2)
+  purrr::map2_dbl(rows$first, rows$last, \(i, j) {
+    window <- y[i:j]
+    known <- window[!is.na(window)]
+    if (length(known) < length(window) / 2) NA_real_ else stats::median(known)
+  })
 }
 
 pulse_spans <- function(pulses, d, from, to) {

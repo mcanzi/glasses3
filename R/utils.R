@@ -5,42 +5,36 @@ read_records <- function(file) {
   stop_if_zip(file)
   con <- gzfile(file, open = "rt")
   on.exit(close(con))
-  warned <- NULL
-  lines <- tryCatch(
-    withCallingHandlers(readLines(con, warn = FALSE), warning = function(w) {
-      warned <<- conditionMessage(w)
-    }),
-    error = function(e) {
-      stop("Could not read ", file, ": ", warned %||% conditionMessage(e),
-           ". The file may be damaged.", call. = FALSE)
-    }
-  )
+  lines <- tryCatch(readLines(con, warn = FALSE, encoding = "UTF-8"), error = function(e) {
+    stop("Could not read ", file, ": ", conditionMessage(e), ". The file may be damaged.",
+         call. = FALSE)
+  })
   not_utf8 <- !validUTF8(lines)
   lines[not_utf8] <- "invalid UTF-8"
-  if (length(lines) > 0L) {
-    lines[1] <- drop_bom(lines[1])
-  }
-  lines <- lines[stringr::str_detect(lines, "\\S")]
+  lines <- lines[grepl("\\S", lines)]
   if (length(lines) == 0L) {
+    if (!file_starts_with(file, c(0x1f, 0x8b))) {
+      warning(file, " is empty. The recording or the copy may be incomplete.", call. = FALSE)
+    }
     return(list())
   }
+  lines[1] <- drop_bom(lines[1])
   parsed <- parse_lines(lines)
-  if (!is.null(parsed)) {
-    return(parsed[purrr::map_lgl(parsed, is.list)])
-  }
-  bad <- length(lines)
-  parsed <- parse_lines(lines[-bad])
   if (is.null(parsed)) {
     ok <- lines |> purrr::map_lgl(\(l) isTRUE(jsonlite::validate(l)))
-    bad <- which(!ok)
+    warn_damaged(file, which(!ok), length(lines), any(not_utf8))
     parsed <- parse_lines(lines[ok])
   }
+  parsed[purrr::map_lgl(parsed, is.list)]
+}
+
+warn_damaged <- function(file, bad, total, not_utf8) {
   n <- length(bad)
   shown <- bad |> utils::head(5L) |> paste(collapse = ", ")
   if (n > 5L) shown <- paste0(shown, ", ...")
-  hint <- if (n == length(lines)) {
+  hint <- if (n == total) {
     "No line could be read. Is this a Glasses 3 data file in UTF-8?"
-  } else if (any(not_utf8)) {
+  } else if (not_utf8) {
     "Some lines are not valid UTF-8."
   } else {
     "The file may be incomplete."
@@ -50,7 +44,6 @@ read_records <- function(file) {
              "%s: skipped %d damaged lines (lines %s). %s"),
     file, n, shown, hint
   ), call. = FALSE)
-  parsed[purrr::map_lgl(parsed, is.list)]
 }
 
 parse_lines <- function(lines) {
@@ -67,11 +60,13 @@ field <- function(x, name) {
   lapply(x, \(e) if (is.list(e)) e[[name]] else NULL)
 }
 
+holds_numbers <- function(v, n) lengths(v) == n & vapply(v, is.numeric, logical(1))
+
 pluck_num <- function(x, name) {
   v <- field(x, name)
   out <- rep(NA_real_, length(v))
-  ok <- lengths(v) == 1L
-  out[ok] <- v[ok] |> unlist(use.names = FALSE) |> as.numeric() |> suppressWarnings()
+  ok <- holds_numbers(v, 1L)
+  out[ok] <- v[ok] |> unlist(use.names = FALSE)
   out
 }
 
@@ -84,19 +79,11 @@ pluck_chr <- function(x, name) {
 }
 
 pluck_vec <- function(x, name, prefix, suffix = c("x", "y", "z")) {
-  k <- length(suffix)
-  v <- field(x, name)
-  ok <- lengths(v) == k
-  values <- unlist(v[ok], use.names = FALSE)
-  if (length(values) != k * sum(ok)) {
-    ok <- ok & purrr::map_int(v, \(e) length(unlist(e))) == k
-    values <- unlist(v[ok], use.names = FALSE)
-  }
-  out <- matrix(NA_real_, nrow = length(x), ncol = k)
-  if (any(ok)) {
-    out[ok, ] <- values |> as.numeric() |> suppressWarnings() |> matrix(ncol = k, byrow = TRUE)
-  }
-  colnames(out) <- paste(prefix, suffix, sep = "_")
+  v <- x |> field(name) |> lapply(unlist, use.names = FALSE)
+  ok <- holds_numbers(v, length(suffix))
+  out <- matrix(NA_real_, nrow = length(v), ncol = length(suffix),
+                dimnames = list(NULL, paste(prefix, suffix, sep = "_")))
+  out[ok, ] <- v[ok] |> unlist() |> as.numeric() |> matrix(ncol = length(suffix), byrow = TRUE)
   tibble::as_tibble(out)
 }
 
@@ -106,7 +93,7 @@ resolve_file <- function(path, stream, default) {
   if (!dir.exists(path)) {
     return(path)
   }
-  rec <- tryCatch(read_recording_file(path, simplify = FALSE), error = function(e) NULL)
+  rec <- tryCatch(read_recording_file(path), error = function(e) NULL)
   name <- purrr::pluck(rec, stream, "file")
   if (!is.character(name) || length(name) != 1L) {
     name <- default
@@ -126,33 +113,25 @@ is_number <- function(x) {
   is.numeric(x) && length(x) == 1L && !is.na(x)
 }
 
-read_recording_file <- function(path, simplify = TRUE) {
+read_recording_file <- function(path) {
   check_folder(path)
   file <- file.path(path, "recording.g3")
   if (!file.exists(file)) {
     stop("No recording.g3 in ", path, ". Is this a Glasses 3 recording folder?",
          call. = FALSE)
   }
-  text <- readLines(file, warn = FALSE) |>
-    paste(collapse = "\n") |>
-    drop_bom()
-  Encoding(text) <- "UTF-8"
+  text <- readLines(file, warn = FALSE, encoding = "UTF-8") |> paste(collapse = "\n")
   rec <- if (validUTF8(text)) {
-    tryCatch(jsonlite::fromJSON(text, simplifyVector = simplify), error = function(e) NULL)
+    tryCatch(text |> drop_bom() |> jsonlite::parse_json(simplifyVector = TRUE),
+             error = function(e) NULL)
   }
-  if (!is.list(rec) || is.null(names(rec))) {
+  if (is.null(names(rec))) {
     stop("Could not read ", file, ". The file may be damaged.", call. = FALSE)
   }
   rec
 }
 
-drop_bom <- function(line) {
-  bytes <- charToRaw(line)
-  if (length(bytes) < 3L || !identical(bytes[1:3], as.raw(c(0xef, 0xbb, 0xbf)))) {
-    return(line)
-  }
-  rawToChar(bytes[-(1:3)])
-}
+drop_bom <- function(line) stringr::str_remove(line, "^\ufeff")
 
 sampling_rate <- function(time) {
   steps <- time |> sort() |> diff()
@@ -161,6 +140,10 @@ sampling_rate <- function(time) {
     return(NA_real_)
   }
   1 / stats::median(steps)
+}
+
+rows_between <- function(time, from, to) {
+  list(first = findInterval(from, time, left.open = TRUE) + 1L, last = findInterval(to, time))
 }
 
 check_number <- function(x, what, above = -Inf, from = -Inf, to = Inf, unit = NULL) {
@@ -196,9 +179,13 @@ check_folder <- function(path, folder = "recording folder") {
 }
 
 stop_if_zip <- function(file) {
-  if (identical(readBin(file, "raw", 4L), as.raw(c(0x50, 0x4b, 0x03, 0x04)))) {
+  if (file_starts_with(file, c(0x50, 0x4b, 0x03, 0x04))) {
     stop(file, " is a ZIP archive. Unzip it first.", call. = FALSE)
   }
+}
+
+file_starts_with <- function(file, bytes) {
+  identical(readBin(file, "raw", length(bytes)), as.raw(bytes))
 }
 
 warn_recordings <- function(what, ids) {

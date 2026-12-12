@@ -39,11 +39,11 @@ test_that("grouped data plot like ungrouped data", {
   recs <- list_g3_recordings(two_recordings())
   gaze <- dplyr::group_by(read_g3_gaze(recs), recording)
   events <- dplyr::group_by(read_g3_events(recs), recording)
-  expect_s3_class(plot_g3_pupil(gaze, events), "ggplot")
-  expect_s3_class(plot_g3_pupil(gaze, smooth = 1), "ggplot")
-  expect_s3_class(plot_g3_gaze(gaze), "ggplot")
+  expect_draws(plot_g3_pupil(gaze, events))
+  expect_draws(plot_g3_pupil(gaze, smooth = 1))
+  expect_draws(plot_g3_gaze(gaze))
   ep <- g3_epochs(gaze, events, before = 0.2, after = 1, direction = "out")
-  expect_s3_class(plot_g3_pupil(ep), "ggplot")
+  expect_draws(plot_g3_pupil(ep))
 })
 
 test_that("rows from g3_fill_gaps stay in their group", {

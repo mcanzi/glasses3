@@ -45,32 +45,26 @@ g3_fill_gaps <- function(x, rate = NULL) {
     check_number(rate, "rate", above = 0)
   }
   pieces <- c("epoch", "eye") |> intersect(names(x))
-  known <- c("recording", names(gaze_table(list())), "inserted", "syncport", "pulse_time",
+  known <- c(names(gaze_table(list())), "inserted", "syncport", "pulse_time",
              "epoch_time", "clock_time", "frame", "left_azimuth", "right_azimuth",
              "left_elevation", "right_elevation", "vergence", "left_velocity", "right_velocity")
-  out <- by_recording(x, function(xi, id) {
+  filled <- drop_groups(x)
+  if (!"inserted" %in% names(filled)) {
+    filled$inserted <- FALSE
+  }
+  filled <- by_recording(filled, function(xi, id) {
     r <- rate %||% (xi$time |> sampling_rate() |> nominal_rate())
-    if (length(pieces) == 0L) {
-      return(fill_one(xi, id, r, known))
-    }
     xi |>
-      dplyr::group_by(dplyr::across(dplyr::all_of(pieces))) |>
-      dplyr::group_split() |>
-      purrr::map(\(piece) fill_one(piece, id, r, known)) |>
-      purrr::list_rbind() |>
+      dplyr::arrange(time) |>
+      dplyr::group_split(dplyr::across(dplyr::all_of(pieces))) |>
+      purrr::map(\(piece) fill_one(piece, r, known)) |>
+      purrr::list_rbind(ptype = xi[0, ]) |>
       dplyr::arrange(dplyr::across(dplyr::any_of("epoch")), time)
   })
-  out |> restore_groups(x)
+  filled |> restore_groups(x)
 }
 
-fill_one <- function(xi, id, r, known) {
-  xi <- xi |> dplyr::arrange(time)
-  if (!"inserted" %in% names(xi)) {
-    xi <- xi |> dplyr::mutate(inserted = FALSE)
-  }
-  if (nrow(xi) < 2L) {
-    return(xi)
-  }
+fill_one <- function(xi, r, known) {
   dt <- diff(xi$time)
   k <- pmax(round(dt * r) - 1, 0)
   k[is.na(k)] <- 0
@@ -78,7 +72,7 @@ fill_one <- function(xi, id, r, known) {
     return(xi)
   }
   gap <- rep(seq_along(k), k)
-  step <- sequence(k[k > 0])
+  step <- sequence(k)
   flags <- validity_cols |>
     intersect(names(xi)) |>
     purrr::set_names() |>
@@ -92,17 +86,9 @@ fill_one <- function(xi, id, r, known) {
     intersect(names(xi)) |>
     purrr::set_names() |>
     purrr::map(\(v) xi[[v]][gap] + offset)
-  new <- tibble::tibble(time = xi$time[gap] + offset) |>
-    dplyr::cross_join(constant) |>
-    dplyr::mutate(
-      recording = id,
-      !!!shifted,
-      !!!flags,
-      inserted = TRUE
-    )
-  xi |>
-    dplyr::bind_rows(new |> dplyr::select(dplyr::any_of(names(xi)))) |>
-    dplyr::arrange(time)
+  new <- tibble::tibble(time = xi$time[gap] + offset, constant, !!!shifted, !!!flags,
+                        inserted = TRUE)
+  dplyr::bind_rows(xi, new)
 }
 
 nominal_rate <- function(r) {
@@ -262,7 +248,7 @@ g3_add_clock_time <- function(x, recordings) {
     if (is.na(starts$created)) {
       warning("No start time for the recording.", call. = FALSE)
     }
-    d <- d |> dplyr::mutate(clock_time = starts$created + time, .after = time)
+    d <- d |> dplyr::mutate(clock_time = .env$starts$created + time, .after = time)
   } else {
     stop("`recordings` and `x` must both have a `recording` column when they ",
          "hold several recordings.", call. = FALSE)
@@ -285,7 +271,8 @@ recording_starts <- function(recordings) {
     drop_groups() |>
     dplyr::select(dplyr::any_of("recording"), created) |>
     dplyr::distinct()
-  dup <- starts$recording[duplicated(starts$recording)] |> unique()
+  ids <- starts[["recording"]]
+  dup <- ids[duplicated(ids)] |> unique()
   if (length(dup) > 0L) {
     stop("`recordings` gives more than one start time for ",
          ngettext(length(dup), "recording: ", "recordings: "), paste(dup, collapse = ", "),
@@ -337,7 +324,7 @@ g3_add_frame <- function(x, fps = 25, start = 0) {
   check_number(start, "start", unit = "seconds")
   x |>
     drop_groups() |>
-    dplyr::mutate(frame = video_frame(time, fps, start), .after = time) |>
+    dplyr::mutate(frame = video_frame(time, .env$fps, .env$start), .after = time) |>
     restore_groups(x)
 }
 
@@ -408,9 +395,9 @@ g3_downsample <- function(x, bin = 0.1, min_valid = 0.5, by = NULL) {
   d <- x |>
     drop_groups() |>
     dplyr::filter(!is.na(.data[[tcol]])) |>
-    dplyr::arrange(.data[[tcol]]) |>
-    dplyr::mutate(.bin = floor(.data[[tcol]] / bin + 1e-9) * bin) |>
-    dplyr::group_by(dplyr::across(dplyr::all_of(c(groups, ".bin"))))
+    dplyr::arrange(.data[[tcol]])
+  d$.bin <- floor(d[[tcol]] / bin + 1e-9) * bin
+  d <- d |> dplyr::group_by(dplyr::across(dplyr::all_of(c(groups, ".bin"))))
   id <- dplyr::group_indices(d)
   keys <- dplyr::group_keys(d)
   samples <- tabulate(id, nbins = nrow(keys))
@@ -466,7 +453,7 @@ bin_means <- function(values, id, samples, min_valid) {
   m[!ok] <- 0
   counts <- rowsum(ok + 0, id, reorder = TRUE)
   means <- rowsum(m, id, reorder = TRUE) / counts
-  means[counts == 0 | counts < min_valid * samples] <- NA_real_
+  means[counts == 0 | counts / samples < min_valid] <- NA_real_
   dimnames(means) <- list(NULL, names(values))
   tibble::as_tibble(means)
 }

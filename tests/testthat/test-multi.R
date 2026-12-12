@@ -56,4 +56,5 @@ test_that("plots facet by recording", {
 test_that("read_g3 refuses several paths and data frames need a path column", {
   expect_error(read_g3(c("a", "b")), "one recording")
   expect_error(read_g3_gaze(data.frame(x = 1)), "path")
+  expect_equal(read_g3_gaze(data.frame(path = g3_example())), read_g3_gaze(g3_example()))
 })

@@ -55,12 +55,14 @@ read_g3 <- function(path, data = c("gaze", "imu", "events")) {
 #'
 #' @param path Path to a recording folder or directly to its data file.
 #'   Several paths, or the output of [list_g3_recordings()], read several
-#'   recordings into one tibble.
+#'   recordings into one tibble. The output of [list_g3_recordings()] also
+#'   gives their names, which you can change in its `recording` column.
 #'
 #' @return A tibble with columns:
 #' \describe{
-#'   \item{recording}{Name of the recording folder. If two recordings in
-#'     `path` have folders of the same name, the full path is used instead.}
+#'   \item{recording}{Name of the recording: the `recording` column of
+#'     `path` if it has one, otherwise the name of the recording folder. If
+#'     two folders in `path` have the same name, the full paths are used.}
 #'   \item{time}{Seconds since the start of the recording.}
 #'   \item{gaze2d_x, gaze2d_y}{Gaze point in normalised scene camera
 #'     coordinates, with (0, 0) at the top left of the video frame and (1, 1)
@@ -107,6 +109,11 @@ read_g3_gaze <- function(path) {
 #' samples are stored on separate lines at different rates, so each row has
 #' `NA` for the sensors not sampled at that time. Lines that cannot be parsed
 #' are skipped with a warning.
+#'
+#' From firmware 1.29 on, the glasses write IMU data in the coordinate system
+#' of the gaze data. Older firmware uses the axes of the sensors, and the
+#' Developer Guide gives the matrices to convert them. The values are returned
+#' as recorded. [read_g3_info()] shows the firmware of a recording.
 #'
 #' @inheritParams read_g3_gaze
 #'
@@ -162,10 +169,19 @@ read_many <- function(path, stream) {
     stop("`path` gives the same file more than once: ", paste(twice, collapse = ", "),
          call. = FALSE)
   }
+  ids <- if (is.data.frame(path) && "recording" %in% names(path)) {
+    path$recording
+  } else {
+    recording_ids(files)
+  }
+  if (anyDuplicated(ids)) {
+    stop("The `recording` column of `path` gives several recordings the same name.",
+         call. = FALSE)
+  }
   parse <- streams[[stream]]$parse
   tryCatch(
     files |>
-      purrr::map2(recording_ids(files), \(f, id) read_stream(f, parse, id)) |>
+      purrr::map2(ids, \(f, id) read_stream(f, parse, id)) |>
       purrr::list_rbind(),
     purrr_error_indexed = function(e) stop(conditionMessage(e$parent), call. = FALSE)
   )

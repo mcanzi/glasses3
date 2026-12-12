@@ -79,6 +79,7 @@ test_that("g3_add_frame numbers the scene video frames", {
   expect_equal(g3_add_frame(x)$frame, c(NA, 0L, 0L, 1L, 2L, 25L, NA))
   expect_equal(g3_add_frame(x, start = 0.02)$frame, c(NA, NA, 0L, 0L, 1L, 24L, NA))
   expect_equal(g3_add_frame(x, fps = 30)$frame[6], 30L)
+  expect_equal(g3_add_frame(data.frame(time = 0:999 / 25))$frame, 0:999)
   gaze <- read_g3_gaze(g3_example())
   framed <- g3_add_frame(dplyr::group_by(gaze, recording))
   expect_equal(names(framed)[1:3], c("recording", "time", "frame"))

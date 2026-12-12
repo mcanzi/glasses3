@@ -11,7 +11,13 @@ test_that("g3_fill_gaps restores dropped samples", {
   expect_false(any(filled$valid[filled$inserted]))
   expect_equal(nrow(g3_fill_gaps(x)), 200)
   expect_equal(g3_fill_gaps(dropped, rate = 100), filled)
+  expect_equal(g3_fill_gaps(dropped[rev(seq_len(nrow(dropped))), ]), filled)
   expect_error(g3_fill_gaps(x, rate = -1), "positive")
+})
+
+test_that("a measured rate near 50 or 100 Hz is set to it", {
+  rates <- c(45.1, 54.9, 97, 60, 250)
+  expect_equal(vapply(rates, glasses3:::nominal_rate, 1), c(50, 50, 100, 60, 250))
 })
 
 test_that("g3_fill_gaps works per recording and on the example", {
@@ -61,6 +67,18 @@ test_that("g3_downsample averages within bins", {
   expect_error(g3_downsample(x, bin = 0), "positive")
   expect_error(g3_downsample(x, bin = Inf), "`bin` must be a single positive number of seconds")
   expect_error(g3_downsample(x, min_valid = 2), "between 0 and 1")
+})
+
+test_that("g3_downsample keeps bins that hold exactly the share in min_valid", {
+  x <- data.frame(time = (0:24) / 100, left_pupil = rep(c(4, NA), c(7, 18)))
+  expect_equal(g3_downsample(x, bin = 1, min_valid = 0.28)$left_pupil, 4)
+  expect_true(is.na(g3_downsample(x, bin = 1, min_valid = 0.29)$left_pupil))
+  expect_true(is.na(g3_downsample(x, bin = 1, min_valid = 1)$left_pupil))
+})
+
+test_that("g3_downsample puts a sample at the start of a bin into that bin", {
+  out <- g3_downsample(data.frame(time = (0:9) / 10, left_pupil = 0:9), bin = 0.1)
+  expect_equal(out$left_pupil, 0:9)
 })
 
 test_that("g3_downsample keeps the magnetometer of IMU data", {
@@ -158,6 +176,12 @@ test_that("g3_gaze_velocity divides the angle by the time step", {
   expect_equal(out$right_velocity, c(0, NA, 0, 0, 0))
   ex <- g3_gaze_velocity(read_g3_gaze(g3_example()))
   expect_true(all(ex$left_velocity >= 0, na.rm = TRUE))
+})
+
+test_that("g3_gaze_velocity gives NA between samples with the same time", {
+  gaze <- read_g3_gaze(g3_example())[1:2, ]
+  gaze$time <- 1
+  expect_identical(g3_gaze_velocity(gaze)$left_velocity, c(NA_real_, NA_real_))
 })
 
 test_that("g3_gaze_velocity starts again in each epoch", {

@@ -46,7 +46,7 @@ The [`valid` column]{.hl} says whether a sample has a gaze point. The glasses ca
 
 ## Several recordings
 
-`list_g3_recordings()` searches a folder, such as the root of an SD card, and lists every recording it finds with its name, participant, start time and duration. The readers `read_g3_gaze()`, `read_g3_imu()` and `read_g3_events()` accept this list, or a vector of paths, and stack the recordings into one tibble. The [`recording` column]{.hl} says which folder each row comes from.
+`list_g3_recordings()` searches a folder, such as the root of an SD card, and lists every recording it finds with its name, participant, start time and duration. The readers `read_g3_gaze()`, `read_g3_imu()` and `read_g3_events()` accept this list, or a vector of paths, and stack the recordings into one tibble. The [`recording` column]{.hl} says which recording each row comes from. It holds the name of the folder. For other names, such as participant codes, change the `recording` column of the list before reading.
 
 ```{r}
 recordings <- list_g3_recordings(dirname(g3_example()))
@@ -59,7 +59,7 @@ The functions for sync port pulses and epochs below work on such data too. They 
 
 ## Pupil diameter
 
-The sync port connects the glasses to other equipment. A stimulus computer can send a pulse at each stimulus onset, which the glasses record with the [direction]{.hl} `"in"`. The glasses can also send pulses that another device records, with the direction `"out"`. The functions use `"in"` by default. The example recording only holds pulses sent by the glasses, so the examples here use `direction = "out"`.
+The sync port connects the glasses to other equipment. A stimulus computer can send a pulse at each stimulus onset, which the glasses record with the [direction]{.hl} `"in"`. The glasses also send pulses of their own during every recording, which another device can record. These have the direction `"out"`. The functions use `"in"` by default. The example recording only holds pulses sent by the glasses, so the examples here use `direction = "out"`.
 
 ```{r}
 plot_g3_pupil(rec, direction = "out")
@@ -176,7 +176,9 @@ g3_add_frame(rec$gaze) |>
 
 ## Damaged files and gaps
 
-A file that was cut off, for example by an interrupted copy from the SD card, is still read. The readers skip the damaged lines, return the intact samples and give a warning that names the skipped lines. A file whose compressed data are damaged cannot be read and gives an error. `g3_fill_gaps()` then inserts empty rows where samples are missing, so the time series is evenly spaced again before preprocessing. Here ten samples are removed from the example and put back as empty rows.
+A file that was cut off, for example by an interrupted copy from the SD card, is still read. The readers skip the damaged lines, return the intact samples and give a warning that names the skipped lines. `g3_fill_gaps()` then inserts empty rows where samples are missing, so the time series is evenly spaced again before preprocessing. A file whose compressed data are damaged cannot be read and gives an error.
+
+Here ten samples are removed from the example and put back as empty rows.
 
 ```{r}
 gappy <- slice(rec$gaze, -(100:109))
@@ -186,7 +188,7 @@ count(filled, inserted)
 
 ## IMU data
 
-The glasses sample the accelerometer and gyroscope together, while the magnetometer runs separately at a lower rate. Each row of the [IMU data]{.hl} therefore has missing values for the sensors that were not sampled at that moment.
+The glasses sample the accelerometer and gyroscope together, while the magnetometer runs separately at a lower rate. Each row of the [IMU data]{.hl} therefore has missing values for the sensors that were not sampled at that moment. The axes depend on the firmware, see `?read_g3_imu`.
 
 ```{r}
 head(rec$imu)

@@ -14,7 +14,7 @@ g3_add_syncport(x, events, direction = c("in", "out"))
 
 \item{direction}{\code{"in"} for the signal received from external equipment,
 such as stimulus onsets sent by a stimulus computer, or \code{"out"} for the
-signal sent by the glasses.}
+signal the glasses send by themselves during every recording.}
 }
 \value{
 \code{x} with three added columns: \code{syncport} (1 while the signal is

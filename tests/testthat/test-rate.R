@@ -36,8 +36,8 @@ for (rate in c(50, 100)) {
   })
 
   test_that(sprintf("a %d Hz recording can be plotted", rate), {
-    expect_s3_class(plot_g3_pupil(rec), "ggplot")
-    expect_s3_class(plot_g3_gaze(rec), "ggplot")
+    expect_draws(plot_g3_pupil(rec))
+    expect_draws(plot_g3_gaze(rec))
   })
 }
 

@@ -8,7 +8,7 @@
 #' @param events Event data from [read_g3_events()].
 #' @param direction `"in"` for the signal received from external equipment,
 #'   such as stimulus onsets sent by a stimulus computer, or `"out"` for the
-#'   signal sent by the glasses.
+#'   signal the glasses send by themselves during every recording.
 #'
 #' @return A tibble with columns `recording` (if `events` has one), `pulse`
 #'   (running number), `onset`, `offset` and `duration` (seconds). `offset`
@@ -34,14 +34,13 @@ syncport_pulses <- function(events, direction) {
 }
 
 pulses_one <- function(events, direction) {
-  wanted <- direction
   s <- events |>
-    dplyr::filter(type == "syncport", direction %in% wanted, !is.na(time), !is.na(value)) |>
+    dplyr::filter(type == "syncport", direction %in% .env$direction, !is.na(time),
+                  !is.na(value)) |>
     dplyr::arrange(time) |>
     dplyr::mutate(previous = dplyr::lag(value, default = 0))
   onset <- s$time[s$value == 1 & s$previous != 1]
-  offsets <- s$time[s$value == 0 & s$previous == 1]
-  offset <- offsets[findInterval(onset, offsets) + 1L]
+  offset <- s$time[s$value == 0 & s$previous == 1][seq_along(onset)]
   tibble::tibble(pulse = seq_along(onset), onset, offset, duration = offset - onset)
 }
 
@@ -116,14 +115,13 @@ g3_add_syncport <- function(x, events, direction = c("in", "out")) {
   check_recordings(x, events)
   out <- by_recording(x, function(xi, id) {
     p <- pulses_for(pulses, id)
-    idx <- findInterval(xi$time, p$onset)
-    idx[idx == 0L] <- NA_integer_
-    xi |>
-      dplyr::mutate(
-        syncport = as.integer(!is.na(idx) & (is.na(p$offset[idx]) | time < p$offset[idx])),
-        pulse = p$pulse[idx],
-        pulse_time = time - p$onset[idx]
-      )
+    last <- findInterval(xi$time, p$onset)
+    last[last == 0L] <- NA_integer_
+    offset <- p$offset[last]
+    xi$syncport <- as.integer(!is.na(last) & (is.na(offset) | xi$time < offset))
+    xi$pulse <- p$pulse[last]
+    xi$pulse_time <- xi$time - p$onset[last]
+    xi
   })
   out |> restore_groups(x)
 }
@@ -185,14 +183,13 @@ g3_epochs <- function(x, events, before = 0, after = 1,
       dplyr::filter(!is.na(time)) |>
       dplyr::arrange(time) |>
       dplyr::select(!dplyr::any_of(c(extra, "epoch", "epoch_time")))
-    lo <- findInterval(p$onset - before, xi$time, left.open = TRUE) + 1L
-    hi <- findInterval(p$onset + after, xi$time)
-    n <- pmax(hi - lo + 1L, 0L)
-    idx <- rep(seq_len(nrow(p)), n)
-    xi |>
-      dplyr::slice(sequence(n, from = lo)) |>
-      dplyr::mutate(epoch = idx, epoch_time = time - p$onset[idx]) |>
-      dplyr::bind_cols(p |> dplyr::slice(idx) |> dplyr::select(dplyr::all_of(extra)))
+    rows <- rows_between(xi$time, p$onset - before, p$onset + after)
+    n <- pmax(rows$last - rows$first + 1L, 0L)
+    epoch <- rep(seq_len(nrow(p)), n)
+    cut <- xi[sequence(n, from = rows$first), ]
+    cut$epoch <- epoch
+    cut$epoch_time <- cut$time - p$onset[epoch]
+    dplyr::bind_cols(cut, p[epoch, extra])
   })
   out |> restore_groups(x)
 }
@@ -219,13 +216,12 @@ epoch_onsets <- function(events, direction, pulses) {
   }
   p <- syncport_pulses(events, direction)
   if (!is.null(pulses)) {
-    keep <- pulses
-    unknown <- setdiff(keep, p$pulse)
+    unknown <- setdiff(pulses, p$pulse)
     if (length(unknown) > 0L) {
       warning("No sync port pulse numbered ", paste(unknown, collapse = ", "), ".",
               call. = FALSE)
     }
-    p <- p |> dplyr::filter(pulse %in% keep)
+    p <- p |> dplyr::filter(pulse %in% pulses)
   }
   p |> dplyr::select(dplyr::any_of(c("recording", "pulse", "onset")))
 }
@@ -263,15 +259,14 @@ g3_pupil_long <- function(gaze) {
 by_recording <- function(x, fun) {
   x <- drop_groups(x)
   if (!"recording" %in% names(x) || nrow(x) == 0L) {
-    return(fun(x, NULL) |> tibble::as_tibble())
+    return(fun(x, x[["recording"]]))
   }
-  grouped <- x |> dplyr::group_by(recording)
-  ids <- dplyr::group_keys(grouped)$recording
-  parts <- dplyr::group_split(grouped)
-  seen <- match(unique(x$recording), ids)
-  purrr::map2(parts[seen], ids[seen], fun) |>
-    purrr::list_rbind() |>
-    tibble::as_tibble()
+  ids <- unique(x$recording)
+  x |>
+    split(match(x$recording, ids)) |>
+    unname() |>
+    purrr::map2(ids, fun) |>
+    purrr::list_rbind()
 }
 
 check_recordings <- function(x, events) {
@@ -292,5 +287,5 @@ pulses_for <- function(pulses, id) {
   if (is.null(id) || !"recording" %in% names(pulses)) {
     return(pulses)
   }
-  pulses |> dplyr::filter(recording %in% id)
+  pulses[pulses$recording %in% id, ]
 }

@@ -28,6 +28,7 @@ test_that("g3_epochs keeps the samples within the window of each pulse", {
   }, integer(1))
   expect_equal(as.vector(table(factor(ep$pulse, levels = p$pulse))), manual)
   expect_true(all(ep$epoch_time >= -0.5 - 1e-9 & ep$epoch_time <= 2 + 1e-9))
+  withr::local_seed(1)
   shuffled <- rec$gaze[sample(nrow(rec$gaze)), ]
   expect_equal(g3_epochs(shuffled, rec$events, before = 0.5, after = 2, direction = "out"), ep)
   some <- g3_epochs(rec$gaze, rec$events, before = 0.5, after = 2, direction = "out",
@@ -45,7 +46,10 @@ test_that("functions accept data without rows", {
   expect_equal(nrow(g3_gaze_angles(g0)), 0)
   expect_equal(nrow(g3_pupil_long(g0)), 0)
   expect_equal(nrow(g3_syncport(e0)), 0)
-  expect_equal(nrow(g3_epochs(g0, events)), 0)
+  expect_equal(names(g3_syncport(e0)), names(g3_syncport(events)))
+  ep0 <- g3_epochs(g0, events)
+  expect_equal(nrow(ep0), 0)
+  expect_equal(names(g3_fill_gaps(ep0)), c(names(ep0), "inserted"))
   ds <- g3_downsample(g0)
   expect_equal(nrow(ds), 0)
   expect_true(all(c("time", "samples", "left_pupil") %in% names(ds)))
@@ -123,15 +127,15 @@ test_that("plots work without a recording column and with missing data", {
   gaze$recording <- NULL
   events <- rec$events
   events$recording <- NULL
-  expect_s3_class(plot_g3_pupil(gaze, events), "ggplot")
+  expect_draws(plot_g3_pupil(gaze, events))
   ep <- g3_epochs(gaze, events, before = 0.2, after = 1, direction = "out")
-  expect_s3_class(plot_g3_pupil(ep), "ggplot")
+  expect_draws(plot_g3_pupil(ep))
   ep$left_pupil <- NA_real_
   ep$right_pupil <- NA_real_
-  expect_s3_class(plot_g3_pupil(ep), "ggplot")
+  expect_draws(plot_g3_pupil(ep))
   off <- rec$gaze
   off$gaze2d_x <- 2
-  expect_s3_class(plot_g3_gaze(off, type = "density"), "ggplot")
+  expect_draws(plot_g3_gaze(off, type = "density"))
   grDevices::pdf(NULL)
   shown <- withVisible(plot(rec))
   grDevices::dev.off()
@@ -155,11 +159,12 @@ test_that("damaged compressed data give a clear error", {
   mid <- seq(length(bytes) %/% 2, length.out = 40)
   bytes[mid] <- as.raw(255 - as.integer(bytes[mid]))
   writeBin(bytes, f)
-  expect_error(suppressWarnings(read_g3_gaze(r)), "invalid or incomplete compressed data")
+  expect_error(suppressWarnings(read_g3_gaze(r)), "gazedata.gz.*The file may be damaged")
 })
 
 test_that("a data file that is not gzip is read as damaged lines", {
   r <- synthetic_recording(duration = 2)
+  withr::local_seed(1)
   junk <- as.raw(c(sample(128:255, 3000, TRUE), 10, sample(128:255, 3000, TRUE), 10))
   writeBin(junk, file.path(r, "gazedata.gz"))
   expect_warning(gaze <- read_g3_gaze(r), "damaged line")
@@ -238,8 +243,8 @@ test_that("plots ignore samples without a time", {
   rec <- read_g3(g3_example())
   gaze <- rec$gaze
   gaze$time[c(1, 50)] <- NA
-  expect_s3_class(plot_g3_pupil(gaze, rec$events, direction = "out"), "ggplot")
-  expect_s3_class(plot_g3_gaze(gaze), "ggplot")
+  expect_draws(plot_g3_pupil(gaze, rec$events, direction = "out"))
+  expect_draws(plot_g3_gaze(gaze))
   gaze$time <- NA_real_
   expect_error(plot_g3_pupil(gaze), "with a time")
   rec$gaze$time[5] <- NA
@@ -275,13 +280,17 @@ test_that("payloads that are not JSON objects do not stop the readers", {
              '{"type":"event","timestamp":2,"data":5}'), file.path(r, "eventdata.gz"))
   write_gz(c('{"type":"gaze","timestamp":0,"data":{"gaze2d":[0.5,0.5]}}',
              '{"type":"gaze","timestamp":0.02,"data":"x"}',
-             '{"type":"gaze","timestamp":0.04,"data":{"eyeleft":3}}'), file.path(r, "gazedata.gz"))
+             '{"type":"gaze","timestamp":0.04,"data":{"eyeleft":3}}',
+             '{"type":"gaze","timestamp":0.06,"data":{"gaze2d":[0.5]}}',
+             '{"type":"gaze","timestamp":0.08,"data":{"gaze2d":[null,null]}}',
+             '{"type":"gaze","timestamp":0.1,"data":{"gaze2d":["a","b"]}}'),
+           file.path(r, "gazedata.gz"))
   write_gz('{"type":"imu","timestamp":0,"data":[1,2]}', file.path(r, "imudata.gz"))
   ev <- read_g3_events(r)
   expect_equal(ev$data, c("\"hello\"", "5"))
   expect_true(all(is.na(ev$direction)))
   gaze <- read_g3_gaze(r)
-  expect_equal(gaze$valid, c(TRUE, FALSE, FALSE))
+  expect_equal(gaze$valid, c(TRUE, FALSE, FALSE, FALSE, FALSE, FALSE))
   expect_true(all(is.na(gaze$left_pupil)))
   expect_true(is.na(read_g3_imu(r)$accel_x))
   api <- g3_api_events(ev)
@@ -401,7 +410,7 @@ test_that("plot and theme arguments are checked", {
   expect_error(plot_g3_gaze(gaze, type = "density", bins = NA), "`bins` must be")
   expect_error(plot_g3_gaze(gaze, type = "density", bins = "a"), "`bins` must be")
   expect_error(plot_g3_gaze(gaze, type = "density", bins = c(10, 20)), "`bins` must be")
-  expect_s3_class(plot_g3_gaze(gaze, type = "density", bins = 1), "ggplot")
+  expect_draws(plot_g3_gaze(gaze, type = "density", bins = 1))
   expect_error(theme_g3("a"), "`base_size` must be")
   expect_error(theme_g3(NA), "`base_size` must be")
   expect_error(theme_g3(0), "`base_size` must be")
@@ -505,4 +514,66 @@ test_that("recordings without samples or with an unknown time zone are printed",
   rec$gaze <- read_g3_gaze(g3_example())[1, ]
   expect_equal(summary(rec)$max_gap, 0)
   expect_output(print(summary(rec)), "1 sample at")
+})
+
+test_that("columns you added do not get in the way, whatever their name", {
+  rec <- read_g3(g3_example())
+  added <- c("id", "p", "n", "lo", "hi", "idx", "last", "bin", "from", "to", "start", "fps",
+             "starts", "window", "nx", "ny", "step", "smooth", "piece", "offset", "constant")
+  values <- rep(3, length(added)) |> stats::setNames(added) |> as.list()
+  more <- rec$gaze |> dplyr::mutate(!!!values)
+  more_events <- rec$events |> dplyr::mutate(!!!values, wanted = "in")
+  onsets <- data.frame(recording = "recording", onset = c(2, 12))
+  more_onsets <- onsets |> dplyr::mutate(!!!values)
+  same <- function(changed, plain) {
+    expect_equal(dplyr::select(changed, dplyr::all_of(names(plain))), plain)
+  }
+  same(g3_syncport(more_events, "out"), g3_syncport(rec$events, "out"))
+  same(g3_add_syncport(more, more_events, "out"), g3_add_syncport(rec$gaze, rec$events, "out"))
+  same(g3_epochs(more, more_events, after = 2, direction = "out"),
+       g3_epochs(rec$gaze, rec$events, after = 2, direction = "out"))
+  same(g3_epochs(more, more_onsets, after = 2), g3_epochs(rec$gaze, onsets, after = 2))
+  same(g3_fill_gaps(more[-(100:109), ]), g3_fill_gaps(rec$gaze[-(100:109), ]))
+  same(g3_add_clock_time(more, rec), g3_add_clock_time(rec$gaze, rec))
+  same(g3_add_frame(more, fps = 30, start = 1), g3_add_frame(rec$gaze, fps = 30, start = 1))
+  same(g3_downsample(more, bin = 0.2), g3_downsample(rec$gaze, bin = 0.2))
+  same(g3_quality(more), g3_quality(rec$gaze))
+  drawn <- function(p) ggplot2::ggplot_build(p)$data
+  expect_equal(drawn(plot_g3_pupil(more, from = 1, to = 9, smooth = 1)),
+               drawn(plot_g3_pupil(rec$gaze, from = 1, to = 9, smooth = 1)))
+  expect_equal(drawn(plot_g3_gaze(more, "density", from = 1, to = 9)),
+               drawn(plot_g3_gaze(rec$gaze, "density", from = 1, to = 9)))
+})
+
+test_that("readers use the names in the output of list_g3_recordings", {
+  root <- withr::local_tempdir()
+  for (person in c("P01", "P02")) {
+    dir.create(file.path(root, person))
+    copy_example(file.path(root, person), "baseline")
+  }
+  recs <- list_g3_recordings(root)
+  second <- read_g3_gaze(recs[2, ])
+  expect_equal(unique(second$recording), recs$recording[2])
+  expect_no_warning(clock <- g3_add_clock_time(second, recs))
+  expect_false(anyNA(clock$clock_time))
+  recs$recording <- c("P01", "P02")
+  expect_equal(unique(read_g3_events(recs)$recording), c("P01", "P02"))
+  recs$recording <- "P01"
+  expect_error(read_g3_gaze(recs), "several recordings the same name")
+})
+
+test_that("a data file of 0 bytes or of zeros gives a warning", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "gazedata.gz")
+  file.create(f)
+  expect_warning(gaze <- read_g3_gaze(f), "gazedata.gz is empty")
+  expect_equal(nrow(gaze), 0)
+  writeBin(raw(5000), f)
+  expect_warning(read_g3_gaze(f), "gazedata.gz is empty")
+})
+
+test_that("a start time without a recording column is used", {
+  rec <- read_g3(g3_example())
+  expect_no_warning(out <- g3_add_clock_time(rec$gaze, tibble::tibble(created = rec$info$created)))
+  expect_equal(out, g3_add_clock_time(rec$gaze, rec))
 })

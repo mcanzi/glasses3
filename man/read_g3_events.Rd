@@ -9,7 +9,8 @@ read_g3_events(path)
 \arguments{
 \item{path}{Path to a recording folder or directly to its data file.
 Several paths, or the output of \code{\link[=list_g3_recordings]{list_g3_recordings()}}, read several
-recordings into one tibble.}
+recordings into one tibble. The output of \code{\link[=list_g3_recordings]{list_g3_recordings()}} also
+gives their names, which you can change in its \code{recording} column.}
 }
 \value{
 A tibble with columns \code{recording} (see \code{\link[=read_g3_gaze]{read_g3_gaze()}}), \code{time}

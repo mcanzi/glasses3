@@ -9,13 +9,15 @@ read_g3_gaze(path)
 \arguments{
 \item{path}{Path to a recording folder or directly to its data file.
 Several paths, or the output of \code{\link[=list_g3_recordings]{list_g3_recordings()}}, read several
-recordings into one tibble.}
+recordings into one tibble. The output of \code{\link[=list_g3_recordings]{list_g3_recordings()}} also
+gives their names, which you can change in its \code{recording} column.}
 }
 \value{
 A tibble with columns:
 \describe{
-\item{recording}{Name of the recording folder. If two recordings in
-\code{path} have folders of the same name, the full path is used instead.}
+\item{recording}{Name of the recording: the \code{recording} column of
+\code{path} if it has one, otherwise the name of the recording folder. If
+two folders in \code{path} have the same name, the full paths are used.}
 \item{time}{Seconds since the start of the recording.}
 \item{gaze2d_x, gaze2d_y}{Gaze point in normalised scene camera
 coordinates, with (0, 0) at the top left of the video frame and (1, 1)
