@@ -21,16 +21,16 @@ list_g3_recordings(path, recursive = TRUE)
 
 ## Value
 
-A tibble with one row per recording: `recording` (the folder name, as
-used in the `recording` column by the readers), `path`, `name`,
-`participant`, `created` and `duration`. A recording whose
-`recording.g3` cannot be read is listed with `NA` metadata and a
-warning. Pass it to
+A tibble with one row per recording, sorted by start time: `recording`
+(the folder name, or the full path if two folders have the same name),
+`path`, `name`, `participant`, `created` and `duration`. A recording
+whose `recording.g3` cannot be read is listed with `NA` metadata and a
+warning. Pass the tibble, or some of its rows, to
 [`read_g3_gaze()`](https://mcanzi.de/glasses3/reference/read_g3_gaze.md),
 [`read_g3_imu()`](https://mcanzi.de/glasses3/reference/read_g3_imu.md)
 or
 [`read_g3_events()`](https://mcanzi.de/glasses3/reference/read_g3_events.md)
-to read all recordings at once.
+to read the recordings. They use its `recording` column as the names.
 
 ## Examples
 

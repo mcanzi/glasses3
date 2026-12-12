@@ -21,7 +21,10 @@ read_g3_gaze(path)
   Path to a recording folder or directly to its data file. Several
   paths, or the output of
   [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md),
-  read several recordings into one tibble.
+  read several recordings into one tibble. The output of
+  [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md)
+  also gives their names, which you can change in its `recording`
+  column.
 
 ## Value
 
@@ -29,8 +32,9 @@ A tibble with columns:
 
 - recording:
 
-  Name of the recording folder. If two recordings in `path` have folders
-  of the same name, the full path is used instead.
+  Name of the recording: the `recording` column of `path` if it has one,
+  otherwise the name of the recording folder. If two folders in `path`
+  have the same name, the full paths are used.
 
 - time:
 

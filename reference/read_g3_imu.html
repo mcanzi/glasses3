@@ -59,7 +59,8 @@ are skipped with a warning.</p>
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
 <dd><p>Path to a recording folder or directly to its data file.
 Several paths, or the output of <code><a href="list_g3_recordings.html">list_g3_recordings()</a></code>, read several
-recordings into one tibble.</p></dd>
+recordings into one tibble. The output of <code><a href="list_g3_recordings.html">list_g3_recordings()</a></code> also
+gives their names, which you can change in its <code>recording</code> column.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -71,6 +72,13 @@ recordings into one tibble.</p></dd>
 Glasses 3 Developer Guide, acceleration is in metres per second
 squared, rotation in degrees per second and the magnetic field in
 microtesla.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>From firmware 1.29 on, the glasses write IMU data in the coordinate system
+of the gaze data. Older firmware uses the axes of the sensors, and the
+Developer Guide gives the matrices to convert them. The values are returned
+as recorded. <code><a href="read_g3_info.html">read_g3_info()</a></code> shows the firmware of a recording.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

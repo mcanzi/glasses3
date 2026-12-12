@@ -79,8 +79,10 @@ The readers
 and
 [`read_g3_events()`](https://mcanzi.de/glasses3/reference/read_g3_events.md)
 accept this list, or a vector of paths, and stack the recordings into
-one tibble. The `recording` column says which folder each row comes
-from.
+one tibble. The `recording` column says which recording each row comes
+from. It holds the name of the folder. For other names, such as
+participant codes, change the `recording` column of the list before
+reading.
 
 ``` r
 
@@ -102,10 +104,11 @@ pulses, and the plots draw one panel per recording.
 
 The sync port connects the glasses to other equipment. A stimulus
 computer can send a pulse at each stimulus onset, which the glasses
-record with the direction `"in"`. The glasses can also send pulses that
-another device records, with the direction `"out"`. The functions use
-`"in"` by default. The example recording only holds pulses sent by the
-glasses, so the examples here use `direction = "out"`.
+record with the direction `"in"`. The glasses also send pulses of their
+own during every recording, which another device can record. These have
+the direction `"out"`. The functions use `"in"` by default. The example
+recording only holds pulses sent by the glasses, so the examples here
+use `direction = "out"`.
 
 ``` r
 
@@ -395,12 +398,14 @@ g3_add_frame(rec$gaze) |>
 
 A file that was cut off, for example by an interrupted copy from the SD
 card, is still read. The readers skip the damaged lines, return the
-intact samples and give a warning that names the skipped lines. A file
-whose compressed data are damaged cannot be read and gives an error.
+intact samples and give a warning that names the skipped lines.
 [`g3_fill_gaps()`](https://mcanzi.de/glasses3/reference/g3_fill_gaps.md)
 then inserts empty rows where samples are missing, so the time series is
-evenly spaced again before preprocessing. Here ten samples are removed
-from the example and put back as empty rows.
+evenly spaced again before preprocessing. A file whose compressed data
+are damaged cannot be read and gives an error.
+
+Here ten samples are removed from the example and put back as empty
+rows.
 
 ``` r
 
@@ -419,7 +424,8 @@ count(filled, inserted)
 The glasses sample the accelerometer and gyroscope together, while the
 magnetometer runs separately at a lower rate. Each row of the IMU data
 therefore has missing values for the sensors that were not sampled at
-that moment.
+that moment. The axes depend on the firmware, see
+[`?read_g3_imu`](https://mcanzi.de/glasses3/reference/read_g3_imu.md).
 
 ``` r
 

@@ -18,7 +18,10 @@ read_g3_imu(path)
   Path to a recording folder or directly to its data file. Several
   paths, or the output of
   [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md),
-  read several recordings into one tibble.
+  read several recordings into one tibble. The output of
+  [`list_g3_recordings()`](https://mcanzi.de/glasses3/reference/list_g3_recordings.md)
+  also gives their names, which you can change in its `recording`
+  column.
 
 ## Value
 
@@ -29,6 +32,15 @@ A tibble with columns `recording` (see
 `mag_x`, `mag_y`, `mag_z` (magnetometer). Following the Tobii Pro
 Glasses 3 Developer Guide, acceleration is in metres per second squared,
 rotation in degrees per second and the magnetic field in microtesla.
+
+## Details
+
+From firmware 1.29 on, the glasses write IMU data in the coordinate
+system of the gaze data. Older firmware uses the axes of the sensors,
+and the Developer Guide gives the matrices to convert them. The values
+are returned as recorded.
+[`read_g3_info()`](https://mcanzi.de/glasses3/reference/read_g3_info.md)
+shows the firmware of a recording.
 
 ## References
 

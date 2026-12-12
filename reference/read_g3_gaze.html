@@ -65,14 +65,16 @@ cannot be read and gives an error.</p>
 <dl><dt id="arg-path">path<a class="anchor" aria-label="anchor" href="#arg-path"></a></dt>
 <dd><p>Path to a recording folder or directly to its data file.
 Several paths, or the output of <code><a href="list_g3_recordings.html">list_g3_recordings()</a></code>, read several
-recordings into one tibble.</p></dd>
+recordings into one tibble. The output of <code><a href="list_g3_recordings.html">list_g3_recordings()</a></code> also
+gives their names, which you can change in its <code>recording</code> column.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble with columns:</p><dl><dt>recording</dt>
-<dd><p>Name of the recording folder. If two recordings in
-<code>path</code> have folders of the same name, the full path is used instead.</p></dd>
+<dd><p>Name of the recording: the <code>recording</code> column of
+<code>path</code> if it has one, otherwise the name of the recording folder. If
+two folders in <code>path</code> have the same name, the full paths are used.</p></dd>
 
 <dt>time</dt>
 <dd><p>Seconds since the start of the recording.</p></dd>

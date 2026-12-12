@@ -28,7 +28,7 @@ g3_add_syncport(x, events, direction = c("in", "out"))
 
   `"in"` for the signal received from external equipment, such as
   stimulus onsets sent by a stimulus computer, or `"out"` for the signal
-  sent by the glasses.
+  the glasses send by themselves during every recording.
 
 ## Value
 

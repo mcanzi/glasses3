@@ -60,12 +60,13 @@ recording folders.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A tibble with one row per recording: <code>recording</code> (the folder
-name, as used in the <code>recording</code> column by the readers), <code>path</code>, <code>name</code>,
-<code>participant</code>, <code>created</code> and <code>duration</code>. A recording whose
-<code>recording.g3</code> cannot be read is listed with <code>NA</code> metadata and a
-warning. Pass it to <code><a href="read_g3_gaze.html">read_g3_gaze()</a></code>,
-<code><a href="read_g3_imu.html">read_g3_imu()</a></code> or <code><a href="read_g3_events.html">read_g3_events()</a></code> to read all recordings at once.</p>
+    <p>A tibble with one row per recording, sorted by start time:
+<code>recording</code> (the folder name, or the full path if two folders have the
+same name), <code>path</code>, <code>name</code>, <code>participant</code>, <code>created</code> and <code>duration</code>. A
+recording whose <code>recording.g3</code> cannot be read is listed with <code>NA</code>
+metadata and a warning. Pass the tibble, or some of its rows, to
+<code><a href="read_g3_gaze.html">read_g3_gaze()</a></code>, <code><a href="read_g3_imu.html">read_g3_imu()</a></code> or <code><a href="read_g3_events.html">read_g3_events()</a></code> to read the
+recordings. They use its <code>recording</code> column as the names.</p>
     </div>
 
     <div class="section level2">

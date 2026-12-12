@@ -15,8 +15,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Read and Plot Tobii Pro Glasses 3 Recordings">
-<meta name="description" content="Reads recordings made with the Tobii Pro Glasses 3 wearable eye tracker directly from the folder on the SD card, so Tobii Pro Lab is not needed. Gaze, pupil diameter, inertial measurement unit and sync port data are read from the compressed JSON files into data frames, along with the recording metadata. The file formats are described in the Tobii Pro Glasses 3 Developer Guide &lt;https://go.tobii.com/tobii-pro-glasses-3-developer-guide&gt;. Samples can be aligned with sync port pulses and cut into epochs around pulses, events sent to the glasses through their API, or any other onsets. Further functions fill gaps in the time series, summarise data quality per recording or epoch, average samples into time bins, add clock time and scene video frame numbers, and convert gaze directions to angles and angular velocity. Pupil diameter and gaze position can be plotted.">
-<meta property="og:description" content="Reads recordings made with the Tobii Pro Glasses 3 wearable eye tracker directly from the folder on the SD card, so Tobii Pro Lab is not needed. Gaze, pupil diameter, inertial measurement unit and sync port data are read from the compressed JSON files into data frames, along with the recording metadata. The file formats are described in the Tobii Pro Glasses 3 Developer Guide &lt;https://go.tobii.com/tobii-pro-glasses-3-developer-guide&gt;. Samples can be aligned with sync port pulses and cut into epochs around pulses, events sent to the glasses through their API, or any other onsets. Further functions fill gaps in the time series, summarise data quality per recording or epoch, average samples into time bins, add clock time and scene video frame numbers, and convert gaze directions to angles and angular velocity. Pupil diameter and gaze position can be plotted.">
+<meta name="description" content="Reads recordings made with the Tobii Pro Glasses 3 wearable eye tracker directly from the folder on the SD card, so Tobii Pro Lab is not needed. Gaze, pupil diameter, inertial measurement unit and sync port data are read from the compressed JSON files into data frames, along with the recording metadata. The file formats are described in Tobii AB (2023) &lt;https://go.tobii.com/tobii-pro-glasses-3-developer-guide&gt;. Samples can be aligned with sync port pulses and cut into epochs around pulses, events sent to the glasses by an experiment script, or any other onsets. Further functions fill gaps in the time series, summarise data quality per recording or epoch, average samples into time bins, add clock time and scene video frame numbers, and convert gaze directions to angles and angular velocity. Pupil diameter and gaze position can be plotted.">
+<meta property="og:description" content="Reads recordings made with the Tobii Pro Glasses 3 wearable eye tracker directly from the folder on the SD card, so Tobii Pro Lab is not needed. Gaze, pupil diameter, inertial measurement unit and sync port data are read from the compressed JSON files into data frames, along with the recording metadata. The file formats are described in Tobii AB (2023) &lt;https://go.tobii.com/tobii-pro-glasses-3-developer-guide&gt;. Samples can be aligned with sync port pulses and cut into epochs around pulses, events sent to the glasses by an experiment script, or any other onsets. Further functions fill gaps in the time series, summarise data quality per recording or epoch, average samples into time bins, add clock time and scene video frame numbers, and convert gaze directions to angles and angular velocity. Pupil diameter and gaze position can be plotted.">
 <meta property="og:image" content="https://mcanzi.de/glasses3/logo.png">
 <link rel="stylesheet" href="https://mcanzi.de/css/pkgdown.css">
 </head>
@@ -68,14 +68,11 @@
 <p>Install glasses3 from CRAN:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"glasses3"</span><span class="op">)</span></span></code></pre></div>
-<p>The development version is on R-universe:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"glasses3"</span>, repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://mcanzi.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mcanzi/glasses3" class="external-link">glasses3</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/read_g3.html">read_g3</a></span><span class="op">(</span><span class="st">"path/to/recording"</span><span class="op">)</span></span>
@@ -104,8 +101,8 @@
 <div class="section level3">
 <h3 id="several-recordings">Several recordings<a class="anchor" aria-label="anchor" href="#several-recordings"></a>
 </h3>
-<p><code><a href="reference/list_g3_recordings.html">list_g3_recordings()</a></code> finds every recording on an SD card or in any other folder. Pass its output to a reader and you get one tibble for all of them, with a <span class="hl"><code>recording</code> column</span> naming the folder each row comes from. The sync port functions match each recording to its own pulses, and the plots get one panel per recording.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p><code><a href="reference/list_g3_recordings.html">list_g3_recordings()</a></code> finds every recording on an SD card or in any other folder. Pass its output to a reader and you get one tibble for all of them, with a <span class="hl"><code>recording</code> column</span> naming the recording each row comes from. The sync port functions match each recording to its own pulses, and the plots get one panel per recording.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">recordings</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/list_g3_recordings.html">list_g3_recordings</a></span><span class="op">(</span><span class="st">"path/to/sdcard"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">gaze</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/read_g3_gaze.html">read_g3_gaze</a></span><span class="op">(</span><span class="va">recordings</span><span class="op">)</span></span>
@@ -135,9 +132,8 @@
 <div class="license">
 <h2 data-toc-skip>License</h2>
 <ul class="list-unstyled">
-<li>
-<a href="https://opensource.org/licenses/mit-license.php" class="external-link">MIT</a> + file <a href="LICENSE-text.html">LICENSE</a>
-</li>
+<li><a href="LICENSE.html">Full license</a></li>
+<li><small><a href="https://opensource.org/licenses/mit-license.php" class="external-link">MIT</a> + file <a href="LICENSE-text.html">LICENSE</a></small></li>
 </ul>
 </div>
 
