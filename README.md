@@ -1,4 +1,4 @@
-# glasses3 <img src="man/figures/logo.png" align="right" height="139" alt="glasses3 logo, an orangutan with glasses hanging from a branch" />
+# glasses3 <img src="man/figures/logo.png" align="right" height="139" alt="glasses3 logo, a photo of two brick walkways over shallow water, meeting in the distance" />
 
 [![R-CMD-check](https://github.com/mcanzi/glasses3/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/mcanzi/glasses3/actions/workflows/R-CMD-check.yaml)
 
