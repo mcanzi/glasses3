@@ -1,5 +1,10 @@
 # Changelog
 
+## glasses3 (development version)
+
+- New hex logo: a photo of two brick walkways over shallow water,
+  meeting in the distance.
+
 ## glasses3 0.3.1
 
 - Columns you added to the data can have any name. Names such as `id`,
